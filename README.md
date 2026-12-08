@@ -29,7 +29,3 @@ Screens every Montana LC draft and bill for **tribal interests** and **tribal co
 - Screening reads words, not intent. It nominates; AIGPI decides.
 - Scanned PDFs without a text layer can't be read and will screen on title only.
 
-
-
-## Tests
-`python tests/test_offline.py` runs the whole pipeline against a stand-in Bill Explorer (needs `reportlab`).
