@@ -150,7 +150,7 @@ footer p{margin:0;flex:1 1 16rem}
       <label><span class="sr">Pathways area</span>
         <select id="tag"><option value="">All Pathways areas</option></select></label>
       <label class="search"><span class="sr">Search by number, title, requester, or term</span>
-        <input id="q" type="search" placeholder="Search bills, requesters, terms" autocomplete="off"></label>
+        <input id="q" type="search" placeholder="HB 101, LC0465, sponsor, place, topic" autocomplete="off"></label>
       <button type="button" class="btn" id="refresh">Refresh</button>
     </div>
     <div class="seg" id="views" aria-label="View"></div>
@@ -320,24 +320,43 @@ function itemHTML(i){
 }
 
 // Pathways and search apply to every view, so the counts on the view buttons match what you'll see.
-function matchesFilters(i){
-  const q = state.q.toLowerCase().trim();
-  return (!state.tag || (i.tags||[]).includes(state.tag)) &&
-    (!q || [i.id,i.title,i.requester,i.by_request_of,i.sponsor,(i.tags||[]).join(" "),
-            (i.signals||[]).map(s=>s.detail.join(" ")).join(" ")].join(" ").toLowerCase().includes(q));
+// Search: bill and LC numbers match however they're typed (HB101, hb 101, LC465);
+// anything else matches as text. While searching, every view is searched at once.
+const BILL_RE = /^(hb|sb|hj|sj|hr|sr)\s*0*(\d{1,4})$/i, LC_RE = /^lc\s*0*(\d{1,4})$/i;
+function parseQuery(raw){
+  const q = (raw||"").trim();
+  let m = q.match(BILL_RE);
+  if (m) return {bill: `${m[1].toUpperCase()} ${parseInt(m[2],10)}`};
+  m = q.match(LC_RE);
+  if (m) return {lc: "LC" + String(parseInt(m[1],10)).padStart(4,"0")};
+  return {text: q.toLowerCase()};
 }
+function matchesSearch(i){
+  const p = parseQuery(state.q);
+  if (p.bill) return (i.bill||"").toUpperCase() === p.bill;
+  if (p.lc) return (i.lc||"").toUpperCase() === p.lc;
+  if (!p.text) return true;
+  const hay = [i.id,i.title,i.requester,i.by_request_of,i.sponsor,(i.tags||[]).join(" "),
+               (i.signals||[]).map(s=>s.detail.join(" ")).join(" ")].join(" ").toLowerCase();
+  return hay.includes(p.text) || hay.replace(/\s+/g,"").includes(p.text.replace(/\s+/g,""));
+}
+function matchesFilters(i){
+  return (!state.tag || (i.tags||[]).includes(state.tag)) && matchesSearch(i);
+}
+const searching = () => !!state.q.trim();
 function filtered(){
   const f = state.feed; if(!f) return [];
   const view = VIEWS.find(v=>v.id===state.view) || VIEWS[0];
-  return f.items.filter(i => view.test(i) && matchesFilters(i));
+  return f.items.filter(i => (searching() || view.test(i)) && matchesFilters(i));
 }
 function renderViews(){
   const f = state.feed; if(!f) return;
   const base = f.items.filter(matchesFilters);
   document.getElementById("views").innerHTML = VIEWS.filter(v=>!v.reviewer||state.reviewer)
-    .map(v=>`<button type="button" data-view="${v.id}" aria-pressed="${v.id===state.view}">${esc(v.label)} (${base.filter(v.test).length})</button>`).join("");
-  document.getElementById("view-note").textContent = (VIEWS.find(v=>v.id===state.view)||VIEWS[0]).note
-    + (state.tag || state.q ? " Counts include your Pathways and search filters." : "");
+    .map(v=>`<button type="button" data-view="${v.id}" aria-pressed="${!searching() && v.id===state.view}">${esc(v.label)} (${base.filter(v.test).length})</button>`).join("");
+  document.getElementById("view-note").textContent = searching()
+    ? "Searching every view. Clear the search to go back to a single view; the numbers show where your matches fall."
+    : (VIEWS.find(v=>v.id===state.view)||VIEWS[0]).note + (state.tag ? " Counts include your Pathways filter." : "");
 }
 
 function render(){
@@ -349,7 +368,7 @@ function render(){
   const items = filtered();
   const list = document.getElementById("list");
   list.innerHTML = items.length ? items.slice(0,state.shown).map(itemHTML).join("")
-    : `<li class="empty">Nothing matches. Clear the search, pick All Pathways areas, or try another view.</li>`;
+    : (searching() ? `<li class="empty">No match in Bill Watch for the ${esc(state.feed.label)} session${state.tag?" with this Pathways filter":""}. Bill Watch lists only bills with a tribal signal, a Pathways area, or an AIGPI review. To look up any Montana bill, use <a href="https://bills.legmt.gov/" target="_blank" rel="noopener">Bill Explorer</a>.</li>` : `<li class="empty">Nothing in this view. Pick All Pathways areas or try another view.</li>`);
   document.getElementById("more").hidden = items.length <= state.shown;
   const nNew = lastVisit ? f.items.filter(i=>i.updated>lastVisit).length : 0;
   document.getElementById("status").textContent =
@@ -457,7 +476,7 @@ async function saveReview(form){
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
-  const v = e.target.closest("[data-view]"); if (v) { state.view = v.dataset.view; state.shown = 60; render(); return; }
+  const v = e.target.closest("[data-view]"); if (v) { state.view = v.dataset.view; state.shown = 60; if (searching()) { state.q = ""; document.getElementById("q").value = ""; } render(); return; }
   if (e.target.id==="signout") { state.sb.auth.signOut().then(checkUser); }
 });
 document.addEventListener("submit", async e => {

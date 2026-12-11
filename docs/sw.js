@@ -1,6 +1,6 @@
 // Bill Watch service worker: the app works offline; data is network-first.
 // Change CACHE when you edit index.html so phones pick up the new version.
-const CACHE = "billwatch-v7";
+const CACHE = "billwatch-v8";
 const SHELL = ["./", "index.html", "faq.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
                "brand/aigpi-logo-600.png", "brand/aigpi-logo.png", "brand/emblem-64.png"];
 
