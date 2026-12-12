@@ -102,6 +102,16 @@ create policy "reviewers add notes" on public.review_notes for insert with check
 drop policy if exists "reviewers read history" on public.review_history;
 create policy "reviewers read history" on public.review_history for select using (public.is_reviewer());
 
+-- Table access for the app. Newer Supabase projects don't grant this automatically;
+-- the row-level rules above still decide what each person can actually see or change.
+grant usage on schema public to anon, authenticated;
+grant select on public.reviews to anon, authenticated;
+grant insert, update on public.reviews to authenticated;
+grant select, insert on public.review_notes to authenticated;
+grant select on public.review_history to authenticated;
+grant select on public.reviewers to authenticated;
+grant execute on function public.is_reviewer() to anon, authenticated;
+
 -- Nobody can delete reviews or notes from the app; do that in the Supabase dashboard if needed.
 
 -- Add your reviewers here (one line each), then run again:

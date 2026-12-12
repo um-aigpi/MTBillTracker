@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bill Watch FAQ for Tribal Legislators</title>
+<title>Bill Watch FAQ and Glossary</title>
 <meta name="description" content="How tribal legislators and Montana American Indian Caucus members can use AIGPI Bill Watch to find bills affecting tribal nations early and check them for consultation.">
 <meta name="theme-color" content="#663040">
 <link rel="icon" type="image/png" href="brand/emblem-64.png">
@@ -54,6 +54,13 @@ details[open] summary::after{content:"\2013"}
 .contact{background:var(--surface);border:1px solid var(--rule);border-top:4px solid var(--river);border-radius:8px;
   padding:1rem 1.1rem;margin-top:2rem}
 .contact h2{margin-top:0}
+.jump{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:0 0 .5rem;font-size:.95rem}
+.jump a{min-height:44px;line-height:44px}
+.gloss h3{font-family:var(--display);font-weight:600;font-size:1.05rem;color:var(--river);margin:1.4rem 0 .4rem}
+.gloss dl{margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:.4rem 1rem}
+.gloss dt{font-weight:700;margin-top:.7rem}
+.gloss dd{margin:.15rem 0 .6rem}
+.gloss dl>div+div{border-top:1px solid var(--rule)}
 footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.9rem;color:var(--muted);
   display:flex;gap:1rem;align-items:center}
 footer img{width:34px;height:auto;flex:none}
@@ -70,13 +77,16 @@ footer p{margin:0}
            sizes="(max-width: 420px) 92vw, 24rem" width="600" height="183"
            alt="American Indian Governance and Policy Institute, University of Montana"></a></div>
     <a class="back" href="./">&larr; Back to Bill Watch</a>
-    <h1>Bill Watch FAQ for Tribal Legislators</h1>
-    <p class="lead">For members of the Montana American Indian Caucus and other legislators representing tribal nations. Bill Watch finds bills that may affect tribal nations, often while they are still drafts, and shows whether they include tribal consultation, so you can read them well before second reading.</p>
+    <h1>Bill Watch FAQ and Glossary</h1>
+    <p class="lead">To watch a hearing live or testify, see <a href="participate.html">Watch and take part</a>. For members of the Montana American Indian Caucus (MAIC), other legislators representing tribal nations, tribal leaders and staff, and reviewers at the American Indian Governance and Policy Institute (AIGPI). Bill Watch finds bills that may affect tribal nations, often while they are still drafts, and shows whether they include tribal consultation, so you can read them well before second reading.</p>
   </header>
   <hr class="band" aria-hidden="true">
+  <nav class="jump" aria-label="On this page">
+    <a href="#start">Getting started</a><a href="#reading">Reading a listing</a><a href="#action">Taking action</a><a href="#glossary">Glossary of common terms</a>
+  </nav>
 
   <main id="faq">
-    <h2>Getting started</h2>
+    <h2 id="start">Getting started</h2>
 
     <details open>
       <summary>What is Bill Watch for?</summary>
@@ -98,26 +108,41 @@ footer p{margin:0}
       <summary>How do I find bills that affect my nation or district?</summary>
       <div class="a">
         <p>Type the nation, reservation, town, or county in the search box, for example "Blackfeet", "Fort Peck", "Lame Deer", or "Big Horn County". Search also matches bill numbers, titles, requesters, and sponsors.</p>
-        <p>Use the <strong>Pathways</strong> menu to narrow by topic: tribal consultation, substance misuse and mental health, housing, education, economic development and tourism, or law enforcement and criminal justice.</p>
+        <p>Search covers every draft and bill in the session, flagged or not, so you can check anything brought to your attention. The topic menu narrows the list to a Pathways area (priorities shared by MAIC and tribal leaders) or a MAIC priority area.</p>
       </div>
     </details>
 
     <details>
       <summary>How early will I see a bill?</summary>
       <div class="a">
-        <p>From the draft request. Bill Watch lists each LC draft by title as soon as it is requested, including who requested it. It screens the full text when the draft is posted and follows the bill through introduction and every amendment. Updates run every four hours.</p>
+        <p>From the draft request. Bill Watch lists each bill draft request by its LC (draft request) number and title as soon as it is requested, including who requested it. It screens the full text when the draft is posted and follows the bill through introduction and every amendment. Updates run every four hours.</p>
         <p>Draft titles like "Generally revise water laws" can hide what a bill does, so a draft listed on its title alone is worth a second look once its text is posted.</p>
       </div>
     </details>
 
-    <h2>Reading a listing</h2>
+    <details>
+      <summary>What is the MAIC tab?</summary>
+      <div class="a">
+        <p>The MAIC tab gathers bills MAIC members sponsor or requested, bills in the caucus's own priority areas, and the MAIC watchlist.</p>
+        <p>MAIC members who sign in can add any bill to the watchlist and keep notes on it. Each note is either <strong>public</strong>, shown to everyone on the bill, or <strong>private</strong>, seen only by MAIC members and AIGPI. The watchlist itself is seen only by MAIC members and AIGPI.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>How do I sign in as a MAIC member?</summary>
+      <div class="a">
+        <p>At the top of Bill Watch, choose <strong>Create account</strong> and set a password. Then choose <strong>MAIC member</strong> and <strong>Request access</strong>. Once AIGPI approves it, sign in any time with your email and password. If you forget your password, choose <strong>Forgot password?</strong> and we'll email you a code.</p>
+      </div>
+    </details>
+
+    <h2 id="reading">Reading a listing</h2>
 
     <details>
       <summary>Why was a bill flagged?</summary>
       <div class="a">
         <p>Each listing shows the exact reasons under <strong>Why it was flagged</strong>. The screening looks for:</p>
         <ul>
-          <li>References to tribes, reservations, or Indian law, such as ICWA, Indian Education for All, or MMIP</li>
+          <li>References to tribes, reservations, or Indian law, such as the Indian Child Welfare Act (ICWA), Indian Education for All (IEFA), or Missing and Murdered Indigenous People (MMIP)</li>
           <li>Changes to sections of Montana law that concern tribes, such as water compacts or state-tribal relations</li>
           <li>Places on or near reservations, including the hub cities of Missoula, Great Falls, and Billings</li>
           <li>New or changed programs, boards, grants, or rules that tribal governments use or are regulated by</li>
@@ -153,12 +178,12 @@ footer p{margin:0}
       </div>
     </details>
 
-    <h2>Taking action</h2>
+    <h2 id="action">Taking action</h2>
 
     <details>
       <summary>How can I use a listing in committee or on the floor?</summary>
       <div class="a">
-        <p>Each listing links to the official text, fiscal notes, and amendments in Bill Explorer, and quotes any consultation or notice language, so you can point to the exact section. Always confirm against the official text before relying on a listing; Bill Watch is a screening tool, not the legal record.</p>
+        <p>Each listing links to the official text, fiscal notes, and amendments in Bill Explorer (the Legislature's official bill site, bills.legmt.gov), and quotes any consultation or notice language, so you can point to the exact section. Always confirm against the official text before relying on a listing; Bill Watch is a screening tool, not the legal record.</p>
       </div>
     </details>
 
@@ -177,6 +202,13 @@ footer p{margin:0}
     </details>
 
     <details>
+      <summary>How can people watch a hearing or testify?</summary>
+      <div class="a">
+        <p>Open <a href="participate.html">Watch and take part</a>. It has three simple steps: find the hearing, watch it live, and sign up to testify by Zoom, send written comments, or message legislators. Each bill in Bill Watch also has a <strong>Watch or testify</strong> link. Share the page with constituents and tribal communities to encourage participation.</p>
+      </div>
+    </details>
+
+    <details>
       <summary>Can I look back at past sessions?</summary>
       <div class="a">
         <p>Yes. Choose a past year from the session menu. Past sessions show which bills implicated tribal interests and whether consultation was in the final text, which can help with interim committee work and planning bill drafts.</p>
@@ -186,9 +218,96 @@ footer p{margin:0}
     <details>
       <summary>Who else can see Bill Watch? Does it track what I look at?</summary>
       <div class="a">
-        <p>Bill Watch is public and needs no account, so anyone can see the same listings you do. Bill Watch does not collect who visits or what they search; your own phone or computer remembers your last visit only to mark what is new. Like any website, its host (GitHub) may keep standard server logs. Only AIGPI reviewers sign in, and only to record reviews.</p>
+        <p>Bill Watch is public and needs no account, so anyone can see the same listings you do. Bill Watch does not collect who visits or what they search; your own phone or computer remembers your last visit only to mark what is new. Like any website, its host (GitHub) may keep standard server logs. Only AIGPI reviewers and MAIC members sign in, to record reviews, watchlist entries, and notes.</p>
       </div>
     </details>
+
+    <section class="gloss" aria-labelledby="glossary">
+      <h2 id="glossary">Glossary of common terms</h2>
+      <p>Shared terms so legislators, tribal leaders, AIGPI staff, and the public mean the same thing.</p>
+      <h3>People and organizations</h3>
+      <dl>
+        <div><dt>AIGPI: American Indian Governance and Policy Institute</dt><dd>An institute at the University of Montana (UM) that runs Bill Watch. Its reviewers read flagged bills and confirm which ones implicate tribal interests.</dd></div>
+        <div><dt>MAIC: Montana American Indian Caucus</dt><dd>The caucus of American Indian legislators in the Montana Legislature.</dd></div>
+        <div><dt>Tribal nations</dt><dd>The sovereign tribal governments in Montana, including the Confederated Salish and Kootenai Tribes (CSKT) and the Blackfeet, Crow, Fort Belknap, Fort Peck, Little Shell Chippewa, Northern Cheyenne, and Chippewa Cree (Rocky Boy's) tribes.</dd></div>
+        <div><dt>Sponsor</dt><dd>The legislator who introduces a bill and carries it through the process.</dd></div>
+        <div><dt>Requester</dt><dd>The legislator, committee, or agency that asked for a bill to be drafted.</dd></div>
+        <div><dt>By request of</dt><dd>A bill introduced on behalf of someone else, such as a state agency, the Governor, or an interim committee.</dd></div>
+        <div><dt>LSD: Legislative Services Division</dt><dd>The nonpartisan legislative staff that drafts bills and posts them online.</dd></div>
+      </dl>
+      <h3>Bill numbers and documents</h3>
+      <dl>
+        <div><dt>LC number</dt><dd>The number given to a bill draft request, such as LC 465. A draft keeps its LC number after it is introduced as a bill.</dd></div>
+        <div><dt>HB, SB: House Bill, Senate Bill</dt><dd>Bills introduced in the House or the Senate, such as HB 101.</dd></div>
+        <div><dt>HJ, SJ: House Joint Resolution, Senate Joint Resolution</dt><dd>Statements or requests passed by both chambers, often asking for an interim study. They do not change law.</dd></div>
+        <div><dt>HR, SR: House Resolution, Senate Resolution</dt><dd>Resolutions passed by one chamber only.</dd></div>
+        <div><dt>MCA: Montana Code Annotated</dt><dd>Montana's written state law, organized by title, chapter, and section, for example 2-15-142. Bills amend sections of the MCA.</dd></div>
+        <div><dt>ARM: Administrative Rules of Montana</dt><dd>The rules state agencies adopt to carry out laws.</dd></div>
+        <div><dt>Fiscal note</dt><dd>The state's estimate of what a bill will cost or bring in. A revised fiscal note follows major amendments.</dd></div>
+        <div><dt>Amendment</dt><dd>A proposed change to a bill's text. Bill Watch shows what each new version added or removed.</dd></div>
+        <div><dt>Live stream</dt><dd>Live video of committee hearings and floor sessions on the Legislature's streaming page (streaming.legmt.gov). No account needed. See <a href="participate.html">Watch and take part</a>.</dd></div>
+        <div><dt>Media Explorer</dt><dd>The Legislature's library of recorded meetings (media.legmt.gov), posted shortly after each meeting.</dd></div>
+        <div><dt>Public Participation</dt><dd>The Legislature's sign-up site (participate.legmt.gov) for testifying remotely, sending written comments, or messaging a committee or legislators.</dd></div>
+        <div><dt>Remote testimony</dt><dd>Testifying at a hearing by Zoom instead of in person. You sign up ahead of time and get an email with your own link.</dd></div>
+        <div><dt>Written comment</dt><dd>Comments on a bill sent to the committee through Public Participation, with no need to speak at the hearing.</dd></div>
+        <div><dt>Bill Explorer</dt><dd>The Legislature's official site for drafts, bills, fiscal notes, and amendments (bills.legmt.gov). Bill Watch reads from it and links back to it.</dd></div>
+      </dl>
+      <h3>How a bill moves</h3>
+      <dl>
+        <div><dt>Draft request</dt><dd>A request to legislative staff to write a bill. It is listed by LC number and a short title before any text is posted.</dd></div>
+        <div><dt>Introduction and first reading</dt><dd>The bill gets its HB or SB number and is sent to a committee.</dd></div>
+        <div><dt>Committee hearing</dt><dd>The public hearing where testimony is taken. The committee then votes on the bill (executive action).</dd></div>
+        <div><dt>Second reading</dt><dd>Debate and a vote by the full House or Senate. Amendments are often offered here.</dd></div>
+        <div><dt>Third reading</dt><dd>The final vote in that chamber, without debate.</dd></div>
+        <div><dt>Transmittal</dt><dd>The deadline for a bill to pass one chamber and move to the other.</dd></div>
+        <div><dt>Enrolled bill</dt><dd>The final version passed by both chambers and sent to the Governor.</dd></div>
+        <div><dt>Sine die</dt><dd>The end of the legislative session.</dd></div>
+        <div><dt>Interim and interim committees</dt><dd>The time between sessions, when committees study issues and may request bills for the next session. The State-Tribal Relations Committee is the interim committee for state-tribal issues.</dd></div>
+      </dl>
+      <h3>Tribal law and policy</h3>
+      <dl>
+        <div><dt>Sovereignty</dt><dd>Tribal nations' inherent right to govern themselves, their lands, and their citizens.</dd></div>
+        <div><dt>Government-to-government relationship</dt><dd>Tribal and state governments dealing with each other as governments, not as stakeholders or the public.</dd></div>
+        <div><dt>Consultation</dt><dd>A meaningful process in which the state seeks and considers tribal governments' views before acting. In Bill Watch, a bill has a consultation provision when its text requires consultation, a state-tribal agreement, or tribal seats on a board or council.</dd></div>
+        <div><dt>Notice</dt><dd>Sending tribal governments a copy of a law or decision. Notice alone is not consultation.</dd></div>
+        <div><dt>Compact or state-tribal agreement</dt><dd>A formal agreement between the state and a tribal nation, such as a water rights compact.</dd></div>
+        <div><dt>ICWA: Indian Child Welfare Act</dt><dd>Law protecting the placement of Indian children with their families and tribal communities. Montana has its own Montana Indian Child Welfare Act.</dd></div>
+        <div><dt>IEFA: Indian Education for All</dt><dd>Montana's constitutional and statutory commitment to teach every student about the distinct heritage of American Indians.</dd></div>
+        <div><dt>MMIP: Missing and Murdered Indigenous People</dt><dd>Laws, programs, and grants addressing the high rates of Indigenous people who go missing or are murdered.</dd></div>
+      </dl>
+      <h3>State agencies you'll see as requesters</h3>
+      <dl>
+        <div><dt>DPHHS</dt><dd>Department of Public Health and Human Services</dd></div>
+        <div><dt>OPI</dt><dd>Office of Public Instruction</dd></div>
+        <div><dt>DOJ</dt><dd>Department of Justice</dd></div>
+        <div><dt>DNRC</dt><dd>Department of Natural Resources and Conservation</dd></div>
+        <div><dt>DEQ</dt><dd>Department of Environmental Quality</dd></div>
+        <div><dt>FWP</dt><dd>Fish, Wildlife and Parks</dd></div>
+        <div><dt>MDT</dt><dd>Montana Department of Transportation</dd></div>
+        <div><dt>Board of Regents and MUS</dt><dd>The Board of Regents governs the Montana University System (MUS).</dd></div>
+      </dl>
+      <h3>Bill Watch labels</h3>
+      <dl>
+        <div><dt>Pathways</dt><dd>Shared priorities of MAIC and tribal council leaders, used to guide policy, funding, and testimony. Bills matching a Pathways area are tagged with it.</dd></div>
+        <div><dt>MAIC priorities</dt><dd>The caucus's own priority areas. These are separate from Pathways.</dd></div>
+        <div><dt>Tribal interests likely</dt><dd>Strong signals, such as direct mention of tribes or changes to tribal-related law.</dd></div>
+        <div><dt>Tribal interests possible</dt><dd>Weaker signals, such as places on or near reservations or programs tribal governments use. Worth a look, not a conclusion.</dd></div>
+        <div><dt>Needs attention</dt><dd>Bills with tribal interests likely or possible but no consultation provision, notice only, or consultation removed by amendment.</dd></div>
+        <div><dt>Not yet reviewed</dt><dd>Only the automated screening has looked at the bill.</dd></div>
+        <div><dt>AIGPI tracking</dt><dd>An AIGPI reviewer read the text and confirmed it implicates tribal interests.</dd></div>
+        <div><dt>Not implicated</dt><dd>An AIGPI reviewer read the bill and found it does not implicate tribal interests.</dd></div>
+        <div><dt>MAIC watchlist</dt><dd>Bills MAIC members chose to follow. Seen only by MAIC members and AIGPI.</dd></div>
+        <div><dt>Public note and private note</dt><dd>A public note is shown to everyone on the bill. A private note is seen only by MAIC members and AIGPI.</dd></div>
+        <div><dt>New since your last visit</dt><dd>Bills that changed since you last opened Bill Watch on this device.</dd></div>
+      </dl>
+      <h3>Sign-in roles</h3>
+      <dl>
+        <div><dt>Public</dt><dd>Anyone. Can read every listing without an account.</dd></div>
+        <div><dt>MAIC member</dt><dd>Can keep the MAIC watchlist and add public or private notes.</dd></div>
+        <div><dt>Reviewer</dt><dd>AIGPI staff who confirm bills for AIGPI tracking and see the review queue.</dd></div>
+        <div><dt>Admin</dt><dd>Approves or declines access requests and manages roles on the People page.</dd></div>
+      </dl>
+    </section>
 
     <section class="contact" aria-labelledby="contact-h">
       <h2 id="contact-h">Contact AIGPI</h2>

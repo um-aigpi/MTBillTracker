@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: billwatch
@@ -41,6 +42,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Bill Watch
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
           BILLWATCH_NTFY_TOPIC: ${{ secrets.BILLWATCH_NTFY_TOPIC }}
           BILLWATCH_NTFY_TOKEN: ${{ secrets.BILLWATCH_NTFY_TOKEN }}

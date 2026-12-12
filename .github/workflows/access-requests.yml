@@ -1,0 +1,27 @@
+name: Access requests
+
+# Every hour, check for Bill Watch sign-up requests waiting for approval.
+# When there are some, a GitHub issue is opened and assigned to the admins listed
+# under review.notify_github in config.yaml; GitHub emails them. It closes itself when none are waiting.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests pyyaml
+      - run: python billwatch.py requests
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

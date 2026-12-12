@@ -105,6 +105,7 @@ def main():
     if old_db.exists():
         shutil.copy(old_db, work / "data" / "billwatch.db")   # exercise the v1 migration
     cfg = bw.load_config(work / "config.yaml")
+    cfg["maic"] = {"members": ["Regier"], "priorities": {"Water and land": ["water rights?|water use"]}}
     cfg["push"] = {"enabled": True, "topic": "test", "app_url": "https://example.github.io/billwatch/"}
     sent = []
     bw.requests.post = lambda url, data=None, headers=None, timeout=None: (
@@ -185,7 +186,9 @@ def main():
         "HB 101 agency requester": "Department of Natural Resources" in hb["by_request_of"],
         "HB 101 law area flagged": any("Reserved Water" in d for s in hb["signals"] for d in s["detail"]),
         "Housing tagged, not tribal": by.get("LC0101", {}).get("tags") == ["Housing"] and by["LC0101"]["tribal"] == "none",
-        "Motor vehicles not in feed": "LC0102" not in by,
+        "Motor vehicles searchable, not flagged": by["LC0102"]["tribal"] == "none" and "signals" not in by["LC0102"],
+        "MAIC member bill found": any(m["member"] == "Regier" for m in hb.get("maic_members", [])),
+        "MAIC priority tag": hb.get("maic_tags") == ["Water and land"],
         "2025 feed written": (work / "docs" / "feed-2025.json").exists(),
         "Push marked urgent": bool(sent) and sent[-1][0]["Priority"] == "high",
         "Migrated v1 drafts kept": feed["total_tracked"] >= 4,

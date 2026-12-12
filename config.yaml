@@ -239,7 +239,8 @@ pathways:
 review:
   supabase_url: https://tpwpggfvyetmkqqrnlwp.supabase.co        # e.g. https://abcdefgh.supabase.co
   supabase_anon_key: sb_publishable_tadoWH-2iHABjY9hF7v2XA_tkWnUpa_
-
+  notify_github:
+    - michaelcassens
 # Email digest (optional). Leave enabled: false to just write files.
 email:
   enabled: false
@@ -257,4 +258,4 @@ push:
   enabled: false
   server: https://ntfy.sh
   topic: null             # e.g. mt-billwatch-7f3k9q2x (or set BILLWATCH_NTFY_TOPIC)
-  app_url: null           # your app URL, e.g. https://<user>.github.io/<repo>/
+  app_url: https://um-aigpi.github.io/MTBillTracker/           # your app URL, e.g. https://<user>.github.io/<repo>/

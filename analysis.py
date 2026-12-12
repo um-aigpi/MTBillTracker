@@ -91,6 +91,8 @@ class Analyzer:
         self.c_notice = [_rx(x) for x in c["notice_only_terms"]]
         self.pathways = {name: [_rx(x) for x in terms] for name, terms in cfg["pathways"].items()}
         self.text_hits_needed = cfg.get("pathways_text_hits", 2)
+        mp = (cfg.get("maic") or {}).get("priorities") or {}
+        self.maic = {name: [_rx(x) for x in terms] for name, terms in mp.items() if terms}
 
     @staticmethod
     def mca_sections(text):
@@ -159,6 +161,7 @@ class Analyzer:
         consult = self.consultation(body) if body else {"status": "unknown", "evidence": []}
         return {
             "tags": self.tags(title, body, subjects),
+            "maic_tags": self.tags(title, body, subjects, self.maic),
             "tribal": level, "tribal_score": score, "signals": signals,
             "consultation": consult["status"], "consultation_evidence": consult["evidence"],
             "mca": cites[:60], "basis": "full text" if body else "title only",
@@ -184,10 +187,10 @@ class Analyzer:
             status = "notice only"
         return {"status": status, "evidence": evidence}
 
-    def tags(self, title, body, subjects):
+    def tags(self, title, body, subjects, groups=None):
         head = f"{title} {' '.join(subjects or [])}"
         out = []
-        for name, rules in self.pathways.items():
+        for name, rules in (self.pathways if groups is None else groups).items():
             if any(rx.search(head) for rx in rules) or \
                (body and sum(len(rx.findall(body)) for rx in rules) >= self.text_hits_needed):
                 out.append(name)

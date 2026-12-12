@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Watch and Take Part: Montana Legislature hearings</title>
+<meta name="description" content="Watch Montana legislative hearings live and sign up to testify, send comments, or message lawmakers, from anywhere. Free and quick.">
+<meta name="theme-color" content="#663040">
+<link rel="icon" type="image/png" href="brand/emblem-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --paper:#f6f2ee; --surface:#ffffff; --ink:#2a1a20; --muted:#5b4b50; --rule:#ddd3cc;
+  --river:#663040; --copper:#c08040; --stone:#d3ccc4; --focus:#c08040; --plaque:transparent;
+  --display:"Jost","Futura","Century Gothic","Avenir Next",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#1b1316; --surface:#261b20; --ink:#f3ebe6; --muted:#c7b8b2; --rule:#3d2c33;
+  --river:#e8aab9; --copper:#d9a066; --stone:#4a3a3f; --focus:#e3b07a; --plaque:#fbf8f5; color-scheme:dark;}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--river)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--surface);padding:.5rem;z-index:20}
+.wrap{max-width:46rem;margin:0 auto;padding:0 1rem 3rem}
+header{padding:1.25rem 0 1rem}
+.brand{display:block;max-width:24rem}
+.brand a{display:block;background:var(--plaque);border-radius:6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand a{padding:.5rem .7rem}}
+.brand img{display:block;width:100%;height:auto}
+.back{display:inline-block;margin-top:.9rem;min-height:44px;line-height:44px;font-size:.95rem}
+h1{font-family:var(--display);font-weight:600;font-size:2rem;line-height:1.15;color:var(--river);margin:.4rem 0 .3rem}
+.lead{font-size:1.1rem;color:var(--muted);margin:0 0 1rem;max-width:38rem}
+.band{height:6px;border:0;margin:0 0 1.5rem;background:
+  linear-gradient(90deg,var(--river) 0 18%,var(--copper) 18% 22%,var(--stone) 22% 78%,var(--copper) 78% 82%,var(--river) 82%)}
+h2{font-family:var(--display);font-weight:600;font-size:1.05rem;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--river);margin:2rem 0 .5rem;display:flex;align-items:center;gap:.75rem}
+h2::after{content:"";flex:1;height:3px;background:var(--copper);border-radius:1px}
+details{background:var(--surface);border:1px solid var(--rule);border-radius:8px;margin:.5rem 0}
+details[open]{border-left:4px solid var(--copper)}
+summary{cursor:pointer;list-style:none;padding:.85rem 2.6rem .85rem 1rem;min-height:44px;position:relative;
+  font-family:var(--display);font-weight:600;font-size:1.08rem;line-height:1.35}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:1rem;top:.75rem;font-size:1.4rem;line-height:1;color:var(--river)}
+details[open] summary::after{content:"\2013"}
+.a{padding:0 1rem .9rem}
+.a p{margin:.4rem 0}
+.a ul{margin:.3rem 0;padding-left:1.2rem}
+.a li{margin:.25rem 0}
+.contact{background:var(--surface);border:1px solid var(--rule);border-top:4px solid var(--river);border-radius:8px;
+  padding:1rem 1.1rem;margin-top:2rem}
+.contact h2{margin-top:0}
+.jump{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:0 0 .5rem;font-size:.95rem}
+.jump a{min-height:44px;line-height:44px}
+.gloss h3{font-family:var(--display);font-weight:600;font-size:1.05rem;color:var(--river);margin:1.4rem 0 .4rem}
+.gloss dl{margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:.4rem 1rem}
+.gloss dt{font-weight:700;margin-top:.7rem}
+.gloss dd{margin:.15rem 0 .6rem}
+.gloss dl>div+div{border-top:1px solid var(--rule)}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.9rem;color:var(--muted);
+  display:flex;gap:1rem;align-items:center}
+footer img{width:34px;height:auto;flex:none}
+footer p{margin:0}
+@media print{details{border:0}details>.a{display:block}summary::after{display:none}.back{display:none}}
+
+.steps{list-style:none;margin:0;padding:0;counter-reset:st}
+.step{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--copper);border-radius:8px;
+  padding:1rem 1.1rem;margin:.9rem 0;counter-increment:st}
+.step h2{margin:0 0 .4rem;text-transform:none;letter-spacing:0;font-size:1.3rem}
+.step h2::before{content:counter(st);flex:none;width:2rem;height:2rem;border-radius:50%;background:var(--river);color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .step h2::before{color:#1b1316}}
+.step h2::after{display:none}
+.step p{margin:.4rem 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.6rem 1.1rem;margin:.4rem .5rem .2rem 0;
+  border-radius:8px;background:var(--river);color:#fff;font-family:var(--display);font-weight:600;font-size:1.05rem;text-decoration:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#1b1316}}
+.btn.alt{background:transparent;color:var(--river);border:2px solid var(--river)}
+.ways{margin:.4rem 0;padding-left:1.2rem}.ways li{margin:.35rem 0}
+.billnote{background:var(--surface);border:2px solid var(--copper);border-radius:8px;padding:.8rem 1rem;margin:0 0 1rem;font-size:1.05rem}
+.tips{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:.6rem 1.1rem;margin-top:1.2rem}
+.tips h2{margin-top:.6rem}
+.say{border-left:4px solid var(--stone);margin:.5rem 0;padding:.4rem .9rem;font-style:italic}
+button.btn{border:0;cursor:pointer}
+.small{font-size:.92rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the steps</a>
+<div class="wrap">
+  <header>
+    <div class="brand"><a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">
+      <img src="brand/aigpi-logo-600.png" srcset="brand/aigpi-logo-600.png 600w, brand/aigpi-logo.png 1200w"
+           sizes="(max-width: 420px) 92vw, 24rem" width="600" height="183"
+           alt="American Indian Governance and Policy Institute, University of Montana"></a></div>
+    <a class="back" href="./">&larr; Back to Bill Watch</a>
+    <h1>Watch and take part</h1>
+    <p class="lead">Your voice counts in Helena, even from home. Watch any hearing live on your phone, and tell lawmakers what you think. It's free and takes a few minutes.</p>
+  </header>
+  <hr class="band" aria-hidden="true">
+
+  <main id="main">
+    <p class="billnote" id="billnote" hidden></p>
+
+    <ol class="steps">
+      <li class="step">
+        <h2>Find the hearing</h2>
+        <p>Each bill gets a public hearing in a committee, first in the chamber where it starts, then in the other. You can take part both times. Bill Watch lists upcoming hearings at the top of the app. Bill Explorer shows each bill's committee and hearing date.</p>
+        <a class="btn" id="bill-link" href="https://bills.legmt.gov/" target="_blank" rel="noopener">Look up the bill</a>
+        <a class="btn alt" href="https://committees.legmt.gov/" target="_blank" rel="noopener">Hearing schedule</a>
+      </li>
+
+      <li class="step">
+        <h2>Watch live</h2>
+        <p>No account or sign-up needed. At the hearing time, open the live page and pick the committee.</p>
+        <a class="btn" href="https://streaming.legmt.gov/" target="_blank" rel="noopener">Watch live now</a>
+        <p class="small">Missed it? Recordings are posted shortly after each meeting in <a href="https://media.legmt.gov/" target="_blank" rel="noopener">Media Explorer</a>.</p>
+      </li>
+
+      <li class="step">
+        <h2>Speak up</h2>
+        <p>Use the Legislature's Public Participation site. Pick the way that works for you:</p>
+        <ul class="ways">
+          <li><strong>Testify by Zoom.</strong> Sign up ahead of the hearing, and you'll get an email with your own link to join.</li>
+          <li><strong>Send written comments.</strong> No need to speak. Comments go to the whole committee.</li>
+          <li><strong>Send a short message</strong> (up to 1,000 characters) to a committee or up to five legislators.</li>
+          <li><strong>Testify in person</strong> at the Capitol in Helena. Add your name to the sign-up sheet when you arrive.</li>
+        </ul>
+        <a class="btn" href="https://participate.legmt.gov/" target="_blank" rel="noopener">Sign up to take part</a>
+        <p class="small">Sign up early: the form shows the deadline for each hearing.</p>
+      </li>
+    </ol>
+
+    <section class="tips" aria-labelledby="tips-h">
+      <h2 id="tips-h">Make it count</h2>
+      <ul class="ways">
+        <li>Keep it short and personal. Committee chairs may set time limits, so plan for about two minutes.</li>
+        <li>Say who you are, where you're from, the bill number, and whether you support or oppose it. Then give one reason and one ask.</li>
+      </ul>
+      <p class="say">"My name is ___ from ___. I'm asking you to vote ___ on ___ because ___."</p>
+      <ul class="ways">
+        <li>If you sign up for Zoom, also send a written comment, so your view counts even if time runs short.</li>
+        <li>Your Zoom link is just for you, so don't forward it.</li>
+        <li>Hearings are streamed live and recorded, including remote testimony.</li>
+      </ul>
+    </section>
+
+    <section class="tips" aria-labelledby="share-h">
+      <h2 id="share-h">Bring others along</h2>
+      <p>Lawmakers notice when many people show up. Share this page with your family, community, or council.</p>
+      <button class="btn" id="share" type="button">Share this page</button>
+      <span id="share-msg" class="small" role="status"></span>
+    </section>
+
+    <section class="contact" aria-labelledby="help-h">
+      <h2 id="help-h">Need help?</h2>
+      <p>Call the Legislative Information Desk at <a href="tel:+14064444800">(406) 444-4800</a>. To ask for an accommodation, use the <a href="https://www.legmt.gov/ada/" target="_blank" rel="noopener">accommodation request</a>, ideally at least two business days before the meeting. For help with consultation language or a bill affecting tribal nations, contact <a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">AIGPI</a>.</p>
+      <p class="small">Session procedures can change. The Legislature's <a href="https://www.legmt.gov/participate/" target="_blank" rel="noopener">Participate page</a> has the current rules.</p>
+    </section>
+  </main>
+
+  <footer>
+    <img src="brand/emblem-64.png" alt="" width="34" height="56">
+    <p>Bill Watch is a project of the American Indian Governance and Policy Institute, University of Montana. <a href="./">Open Bill Watch</a> · <a href="faq.html">FAQ and glossary</a>.</p>
+  </footer>
+</div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search), bill=(q.get("bill")||"").replace(/[^A-Za-z0-9 ]/g,"").trim().slice(0,12),
+      title=(q.get("title")||"").slice(0,200), link=q.get("link")||"";
+  if(bill){
+    var n=document.getElementById("billnote"), lc=/^LC/i.test(bill);
+    n.textContent = lc
+      ? bill+" is still a draft. You can testify once it's introduced and scheduled for a hearing. Until then, you can watch, and send a message to legislators."
+      : "You're taking part on "+bill+(title?" ("+title+")":"")+". Keep the bill number handy: you'll need it to sign up.";
+    n.hidden=false;
+    if(/^https:\/\/bills\.legmt\.gov\//.test(link)) { var b=document.getElementById("bill-link"); b.href=link; b.textContent="Open "+bill+" in Bill Explorer"; }
+  }
+  var url=location.origin+location.pathname+(bill?"?bill="+encodeURIComponent(bill):"");
+  document.getElementById("share").addEventListener("click",function(){
+    var msg=document.getElementById("share-msg"), text="Watch Montana legislative hearings live and have your say"+(bill?" on "+bill:"")+":";
+    if(navigator.share) navigator.share({title:document.title,text:text,url:url}).catch(function(){});
+    else if(navigator.clipboard) navigator.clipboard.writeText(text+" "+url).then(function(){msg.textContent=" Link copied."},function(){msg.textContent=" "+url});
+    else msg.textContent=" "+url;
+  });
+})();
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@ Usage
   python billwatch.py backfill --year 2023 # load a past session (1999 on) for retrospective AIGPI review
   python billwatch.py ingest-csv FILE.csv  # fallback if Bill Explorer blocks automated access
   python billwatch.py reviews              # pull AIGPI review decisions from Supabase
+  python billwatch.py requests             # open a GitHub issue when sign-up requests are waiting
   python billwatch.py screen               # re-score everything after editing config.yaml
   python billwatch.py digest [--send]      # alert on new activity
   python billwatch.py feed                 # write the app feed into docs/
@@ -105,6 +106,9 @@ def migrate_v1(db):
     """Carry the version 1 database (lc/flags/bills tables) forward."""
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     ev_cols = {r[1] for r in db.execute("PRAGMA table_info(events)")}
+    an_cols = {r[1] for r in db.execute("PRAGMA table_info(analysis)")}
+    if an_cols and "maic_tags" not in an_cols:
+        db.execute("ALTER TABLE analysis ADD COLUMN maic_tags TEXT")
     if "priority" not in ev_cols:
         db.execute("ALTER TABLE events ADD COLUMN priority INTEGER DEFAULT 0")
     if "lc" in tables:
@@ -171,7 +175,8 @@ def screen_item(db, an, key):
     text, ver = latest_text(db, key)
     r = an.analyze(it["title"], text, jl(it["subjects"]), it["requester"], it["by_request_of"])
     old = db.execute("SELECT * FROM analysis WHERE key=?", (key,)).fetchone()
-    db.execute("""INSERT INTO analysis VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+    db.execute("""INSERT INTO analysis (key, tags, tribal, tribal_score, signals, consultation,
+                  consultation_evidence, mca, basis, gap, text_version, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                   ON CONFLICT(key) DO UPDATE SET tags=excluded.tags, tribal=excluded.tribal,
                   tribal_score=excluded.tribal_score, signals=excluded.signals,
                   consultation=excluded.consultation, consultation_evidence=excluded.consultation_evidence,
@@ -180,6 +185,7 @@ def screen_item(db, an, key):
                (key, json.dumps(r["tags"]), r["tribal"], r["tribal_score"], json.dumps(r["signals"]),
                 r["consultation"], json.dumps(r["consultation_evidence"]), json.dumps(r["mca"]),
                 r["basis"], int(r["gap"]), ver, now()))
+    db.execute("UPDATE analysis SET maic_tags=? WHERE key=?", (json.dumps(r["maic_tags"]), key))
     rank = {"none": 0, "possible": 1, "likely": 2}
     if r["tribal"] != "none" and (old is None or rank[r["tribal"]] > rank.get(old["tribal"], 0)):
         add_event(db, key, "flagged", f"Tribal interests {r['tribal']} ({r['basis']})", 1 if r["tribal"] == "likely" else 0)
@@ -538,6 +544,60 @@ def legiscan_calendar(cfg):
 
 
 # --------------------------------------------------------------------------- AIGPI reviews
+ISSUE_TITLE = "Bill Watch: access requests waiting"
+
+
+def check_access_requests(cfg):
+    """Tell admins about new sign-up requests by opening (or updating) a GitHub issue.
+    GitHub then emails whoever is assigned or watching the repository. Only a count is read,
+    so no names or emails reach the public repository."""
+    rc = cfg.get("review") or {}
+    if not rc.get("supabase_url") or not rc.get("supabase_anon_key"):
+        return None
+    key = rc["supabase_anon_key"]
+    hdr = {"apikey": key, "Content-Type": "application/json"}
+    if not key.startswith("sb_"):
+        hdr["Authorization"] = f"Bearer {key}"
+    try:
+        r = requests.post(rc["supabase_url"].rstrip("/") + "/rest/v1/rpc/pending_access_requests",
+                          headers=hdr, json={}, timeout=30)
+        r.raise_for_status()
+        count = int(r.json() or 0)
+    except (requests.RequestException, ValueError) as e:
+        print(f"Access requests: couldn't check ({e})")
+        return None
+    print(f"Access requests waiting: {count}")
+    token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        return count
+    gh = requests.Session()
+    gh.headers.update({"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+    api = f"https://api.github.com/repos/{repo}/issues"
+    try:
+        open_issues = [i for i in gh.get(api, params={"state": "open", "per_page": 100}, timeout=30).json()
+                       if isinstance(i, dict) and i.get("title", "").startswith(ISSUE_TITLE)]
+        issue = open_issues[0] if open_issues else None
+        app = (cfg.get("push") or {}).get("app_url") or rc.get("app_url") or ""
+        how = (f"Sign in to Bill Watch{f' at {app}' if app else ''} as an admin and open **People** "
+               "to approve or decline. Approve only people you know asked for access.")
+        if count and not issue:
+            body = {"title": f"{ISSUE_TITLE} ({count})",
+                    "body": f"{count} access request(s) are waiting for approval.\n\n{how}\n\n"
+                            "This issue closes itself once no requests are waiting.",
+                    "assignees": rc.get("notify_github") or []}
+            gh.post(api, json=body, timeout=30).raise_for_status()
+            print("Opened a GitHub issue for the waiting requests")
+        elif count and issue and not issue["title"].endswith(f"({count})"):
+            gh.patch(issue["url"], json={"title": f"{ISSUE_TITLE} ({count})"}, timeout=30)
+            gh.post(issue["comments_url"], json={"body": f"Now {count} waiting. {how}"}, timeout=30)
+        elif not count and issue:
+            gh.post(issue["comments_url"], json={"body": "No requests are waiting now."}, timeout=30)
+            gh.patch(issue["url"], json={"state": "closed"}, timeout=30)
+    except requests.RequestException as e:
+        print(f"Access requests: couldn't update the GitHub issue ({e})")
+    return count
+
+
 def pull_reviews(cfg):
     rc = cfg.get("review") or {}
     if not rc.get("supabase_url") or not rc.get("supabase_anon_key"):
@@ -553,8 +613,16 @@ def pull_reviews(cfg):
     except requests.RequestException as e:
         print(f"Could not read reviews: {e}")
         return
+    rows = r.json()
+    # A review deleted in Supabase is removed here too, so the public app stops showing it.
+    live = {rv["item_key"] for rv in rows}
+    gone = [k["key"] for k in db.execute("SELECT key FROM reviews") if k["key"] not in live]
+    for k in gone:
+        db.execute("DELETE FROM reviews WHERE key=?", (k,))
+    if gone:
+        print(f"Reviews: {len(gone)} removed")
     n = 0
-    for rv in r.json():
+    for rv in rows:
         old = db.execute("SELECT * FROM reviews WHERE key=?", (rv["item_key"],)).fetchone()
         if old and old["updated_at"] == rv.get("updated_at"):
             continue
@@ -573,6 +641,24 @@ def pull_reviews(cfg):
 
 
 # --------------------------------------------------------------------------- describing items
+MAIC_MEMBERS = []  # set from config.yaml maic.members at feed time
+
+
+def maic_member_roles(rec):
+    """Which MAIC members sponsor or requested this bill, matched on last name (and first name if given)."""
+    out = []
+    for m in MAIC_MEMBERS:
+        parts = [p.strip().lower() for p in m.replace(",", " ").split() if p.strip()]
+        if not parts:
+            continue
+        for role, field in (("sponsor", rec.get("sponsor")), ("requester", rec.get("requester")),
+                            ("by request of", rec.get("by_request_of"))):
+            f = (field or "").lower()
+            if f and all(re.search(r"\b%s\b" % re.escape(p), f) for p in parts):
+                out.append({"member": m, "role": role})
+    return out
+
+
 def item_record(db, key, full=True):
     it = db.execute("SELECT * FROM items WHERE key=?", (key,)).fetchone()
     a = db.execute("SELECT * FROM analysis WHERE key=?", (key,)).fetchone()
@@ -587,7 +673,9 @@ def item_record(db, key, full=True):
         "consultation": a["consultation"] if a else "unknown", "gap": bool(a and a["gap"]),
         "basis": a["basis"] if a else "title only", "version": a["text_version"] if a else None,
         "review": dict(rv) if rv else None,
+        "maic_tags": jl(a["maic_tags"]) if a and "maic_tags" in a.keys() else [],
     }
+    rec["maic_members"] = maic_member_roles(rec)
     docs = db.execute("SELECT kind, version, file, date, url FROM docs WHERE key=? ORDER BY date", (key,)).fetchall()
     txt = [d for d in docs if d["kind"] in ("version", "lc")]
     fis = [d for d in docs if d["kind"] == "fiscal"]
@@ -630,7 +718,14 @@ def screen_missing(cfg, db):
         print(f"Screened {len(missing)} items that had no score yet")
 
 
+def slim(rec):
+    """Bills with no flag, tag, or review are listed for search only: drop empty fields to keep the feed small."""
+    return {k: v for k, v in rec.items() if v not in (None, "", [], {}, False) or k in ("key", "tribal", "title")}
+
+
 def export_feed(cfg):
+    global MAIC_MEMBERS
+    MAIC_MEMBERS = [str(m) for m in ((cfg.get("maic") or {}).get("members") or []) if m]
     db = connect(cfg)
     screen_missing(cfg, db)
     site = cfg["_site"]
@@ -643,11 +738,16 @@ def export_feed(cfg):
     sids = [r["session_id"] for r in db.execute("SELECT DISTINCT session_id FROM items")]
     years = {sid: session_label(db, sid) for sid in sids}
     for sid in sorted(sids, key=lambda x: years[x], reverse=True):
-        keys = db.execute("""SELECT i.key, a.tribal, a.tags FROM items i LEFT JOIN analysis a ON a.key=i.key
-                             LEFT JOIN reviews r ON r.key=i.key WHERE i.session_id=? AND
-                             (a.tribal != 'none' OR (a.tags IS NOT NULL AND a.tags != '[]') OR r.key IS NOT NULL)""",
-                          (sid,)).fetchall()
-        items = [item_record(db, k["key"], full=(k["tribal"] != "none")) for k in keys]
+        # Every draft and bill goes in, so anything can be searched; flagged ones carry full detail.
+        keys = db.execute("SELECT i.key, a.tribal FROM items i LEFT JOIN analysis a ON a.key=i.key "
+                          "WHERE i.session_id=?", (sid,)).fetchall()
+        items = []
+        for k in keys:
+            rec = item_record(db, k["key"], full=(k["tribal"] not in (None, "none")))
+            if rec["tribal"] == "none" and not rec["tags"] and not rec["maic_tags"] \
+                    and not rec["maic_members"] and not rec["review"]:
+                rec = slim(rec)
+            items.append(rec)
         items.sort(key=lambda x: x["updated"] or "", reverse=True)
         total = db.execute("SELECT COUNT(*) FROM items WHERE session_id=?", (sid,)).fetchone()[0]
         fname = f"feed-{years[sid].replace(' ', '-')}.json"
@@ -655,7 +755,7 @@ def export_feed(cfg):
                 "total_tracked": total, "count": len(items), "items": items}
         (site / fname).write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         sessions.append({"id": sid, "label": years[sid], "file": fname, "count": len(items),
-                         "flagged": sum(1 for i in items if i["tribal"] != "none")})
+                         "flagged": sum(1 for i in items if i.get("tribal") != "none")})
         print(f"Feed: {fname} ({len(items)} of {total} items)")
     cur = str(cfg["legmt"].get("current_session_id", 3))
     (site / "sessions.json").write_text(json.dumps({"generated": now(), "current": cur, "sessions": sessions}),
@@ -892,6 +992,7 @@ def run(cfg, send=False):
     except Exception as e:  # noqa: BLE001
         print(f"LegiScan: {e}")
     pull_reviews(cfg)
+    check_access_requests(cfg)
     digest(cfg, send)
     export_feed(cfg)
 
@@ -908,6 +1009,7 @@ def main():
     p = sub.add_parser("ingest-csv"); p.add_argument("files", nargs="+")
     p.add_argument("--no-alerts", action="store_true")
     sub.add_parser("reviews")
+    sub.add_parser("requests")
     p = sub.add_parser("screen"); p.add_argument("--session")
     p = sub.add_parser("digest"); p.add_argument("--send", action="store_true")
     sub.add_parser("feed")
@@ -936,6 +1038,8 @@ def main():
                 print("Loaded as a baseline; these won't appear in the next digest.")
         elif a.cmd == "reviews":
             pull_reviews(cfg)
+        elif a.cmd == "requests":
+            check_access_requests(cfg)
         elif a.cmd == "screen":
             rescreen(cfg, a.session)
         elif a.cmd == "digest":
