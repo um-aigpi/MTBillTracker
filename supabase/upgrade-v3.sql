@@ -7,11 +7,19 @@
 
 alter table public.people add column if not exists user_id uuid unique;
 
--- Link people already on the list to accounts they created earlier with an emailed link or code.
--- (Run this file again after someone on the list signs in for the first time, to link them too.)
-update public.people p set user_id = u.id
-  from auth.users u
-  where p.user_id is null and lower(u.email) = p.email;
+-- One time only: link people already on the list to accounts they created earlier with an
+-- emailed link or code (those proved the address). upgrade-v4.sql marks this as done, so it
+-- never links a newer account, whose email isn't verified. New people are added by approval.
+create table if not exists public.bw_migrations (name text primary key, ran_at timestamptz default now());
+alter table public.bw_migrations enable row level security;
+do $$ begin
+  if not exists (select 1 from public.bw_migrations where name = 'v3-email-link') then
+    update public.people p set user_id = u.id
+      from auth.users u
+      where p.user_id is null and lower(u.email) = p.email;
+    insert into public.bw_migrations (name) values ('v3-email-link');
+  end if;
+end $$;
 
 create or replace function public.my_role() returns text
 language sql stable security definer set search_path = public as $$

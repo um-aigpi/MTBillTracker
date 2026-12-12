@@ -72,7 +72,7 @@ Tables in `billwatch.db`:
 | `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, All Pathways, All bills), search, topic menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
 | `faq.html` | FAQ and glossary for tribal legislators, MAIC, AIGPI and the public. |
 | `participate.html` | "Watch and take part": three steps (find the hearing, watch live, speak up) linking to the Legislature's official sites, plus testimony tips and a Share button. Bill links open it as `participate.html?bill=HB%20101&title=…&link=…` so the page names that bill. It only accepts a `link` that points to bills.legmt.gov. |
-| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v13`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
+| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v15`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
 | `manifest.webmanifest` | App name, colors and icons for installing to the home screen. |
 | `brand/`, `icons/` | AIGPI logo, emblem, and app icons. |
 | `config.js` | Generated from `config.yaml`: Supabase URL and key, Pathways and MAIC lists. **Generated; don't edit.** |
@@ -87,7 +87,9 @@ Tables in `billwatch.db`:
 | `upgrade-v2.sql` | Adds roles: the `people` table (admin, reviewer, maic), seeds the first admin, and adds `maic_watch` and `maic_notes` (public or private) with row-level security, plus `keep_an_admin` so the last admin can't be removed. |
 | `upgrade-v3.sql` | Password sign-in. Binds `people` to `auth.users` by `user_id`. Adds `my_role()` and the `access_requests` table, `approve_request()`, and `pending_access_requests()`, which returns only a count, for the GitHub notice. |
 
-All three scripts can be run again safely.
+| `upgrade-v4.sql` | Security hardening: records the one-time email linking as done, so unverified accounts are never linked by email; stops an approval from moving an existing person's access to a different account; adds size limits on notes and requests. |
+
+All four scripts can be run again safely.
 
 Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `approve_request(req_user, new_role)`, `pending_access_requests()`.
 
@@ -105,3 +107,11 @@ Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `approve
 - **Add a session year.** Run the workflow with task `backfill` and the year.
 - **Change who can do what.** Write a new `supabase/upgrade-vN.sql`, and keep the row-level security policies and grants together.
 - **Run locally.** Run `pip install -r requirements.txt`, then `python billwatch.py run`, then `python billwatch.py serve`.
+
+## Security notes
+
+- Everything a visitor or user types is shown through `esc()`, and links pass through `safeUrl()`, which accepts only `https:` links. Keep that pattern when adding features; never put unescaped text into `innerHTML`.
+- Each page has a Content Security Policy: scripts load only from the site and cdn.jsdelivr.net, and the app talks only to `*.supabase.co`. If you move Supabase to a custom domain, add it to `connect-src` in `docs/index.html`.
+- The publishable Supabase key is meant to be public. Row-level security protects the data. Never put the secret or service_role key in the repo or in `config.yaml`.
+- Email addresses on new accounts aren't verified while Confirm email is off. Access comes only from an admin approval, so admins should confirm who they're approving.
+- The Python pipeline uses parameterized SQL; column names in its SQL come from the code, never from outside data.

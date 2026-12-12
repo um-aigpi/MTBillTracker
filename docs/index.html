@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AIGPI Bill Watch</title>
 <meta name="description" content="Montana drafts and bills screened for tribal interests and tribal consultation, with AIGPI review.">
@@ -225,6 +226,7 @@ const state = {sessions:[], session:null, feed:null, view:"attention", tag:"", q
                reviews:{}, sb:null, user:null, role:null, roleError:null, reviewer:false, maic:false,
                watch:{}, maicNotes:{}, pendingEmail:null, pendingName:"", peopleOpen:false, mode:null,
                myRequest:null, requestCount:0};
+const safeUrl = u => /^https:\/\//i.test(String(u||"")) ? u : "#";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const when = ts => { if(!ts) return ""; const d = new Date(ts);
   return isNaN(d) ? ts : d.toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); };
@@ -346,9 +348,9 @@ function itemHTML(i){
         <dt>Status</dt><dd>${esc(i.status||"—")} ${i.status_date?`(${esc(i.status_date)})`:""}</dd>
         ${(i.tags||[]).length?`<dt>Pathways</dt><dd>${esc(i.tags.join(", "))}</dd>`:""}
         <dt>Tribal screening</dt><dd>No tribal signal found (${esc(i.basis||"title only")}).</dd></dl>
-      <div class="links"><a href="${esc(i.link)}" target="_blank" rel="noopener">Open ${esc(short)} in Bill Explorer</a>
+      <div class="links"><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">Open ${esc(short)} in Bill Explorer</a>
         <a href="participate.html?bill=${encodeURIComponent(short)}&title=${encodeURIComponent(i.title||"")}&link=${encodeURIComponent(i.link||"")}">Watch or testify on ${esc(short)}</a>
-        ${i.text_url?`<a href="${esc(i.text_url)}" target="_blank" rel="noopener">Latest text of ${esc(short)} (PDF)</a>`:""}</div>
+        ${i.text_url?`<a href="${esc(safeUrl(i.text_url))}" target="_blank" rel="noopener">Latest text of ${esc(short)} (PDF)</a>`:""}</div>
       ${reviewArea(i)}` : `
       <dl>
         <dt>Requested by</dt><dd>${esc(i.requester||"—")}</dd>
@@ -369,11 +371,11 @@ function itemHTML(i){
       ${(i.hearings||[]).length?`<h3>Hearings</h3><ul>${i.hearings.map(h=>`<li>${esc(h.date)} ${esc(h.time||"")} ${esc(h.location||"")}</li>`).join("")}</ul>`:""}
       <h3>Documents</h3>
       <div class="links">
-        <a href="${esc(i.link)}" target="_blank" rel="noopener">Open ${esc(short)} in Bill Explorer</a>
+        <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">Open ${esc(short)} in Bill Explorer</a>
         <a href="participate.html?bill=${encodeURIComponent(short)}&title=${encodeURIComponent(i.title||"")}&link=${encodeURIComponent(i.link||"")}">Watch or testify on ${esc(short)}</a>
-        ${(i.versions||[]).slice().reverse().map(v=>`<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(short)} ${esc(v.label)} (PDF)</a>`).join("")}
-        ${(i.fiscal||[]).slice().reverse().map(v=>`<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(short)} ${esc(v.label)} (PDF)</a>`).join("")}
-        ${(i.amendments||[]).map(v=>`<a href="${esc(v.url)}" target="_blank" rel="noopener">Amendment ${esc(v.file)}</a>`).join("")}
+        ${(i.versions||[]).slice().reverse().map(v=>`<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">${esc(short)} ${esc(v.label)} (PDF)</a>`).join("")}
+        ${(i.fiscal||[]).slice().reverse().map(v=>`<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">${esc(short)} ${esc(v.label)} (PDF)</a>`).join("")}
+        ${(i.amendments||[]).map(v=>`<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">Amendment ${esc(v.file)}</a>`).join("")}
       </div>
       ${(i.mca||[]).length?`<p class="hist">Cites MCA ${esc(i.mca.join(", "))}</p>`:""}
       ${(i.events||[]).length?`<h3>Activity</h3><ul class="hist">${i.events.map(e=>`<li>${esc(when(e.ts))}: ${esc(e.detail)}</li>`).join("")}</ul>`:""}
@@ -521,7 +523,7 @@ function renderAccount(msg, isErr){
   const field = (name, label, type, extra="") => `<label><span class="sr">${label}</span><input name="${name}" type="${type}" placeholder="${label}" ${extra}></label>`;
   if (state.user && state.mode==="newpw") {
     box.innerHTML = `<form id="newpw">${field("password","New password","password",'autocomplete="new-password" minlength="8" required')}
-      <button type="submit" class="btn">Save password</button></form><p>Choose a new password for ${esc(state.user.email)}.</p>${note}`;
+      <button type="submit" class="btn">Save password</button></form><p>Choose a password for ${esc(state.user.email)}. ${link("cancel-pw","Cancel")}</p>${note}`;
   } else if (state.user) {
     let what;
     if (state.role) what = `<span class="who">${esc(ROLES[state.role])}</span>
@@ -533,11 +535,11 @@ function renderAccount(msg, isErr){
         <label><span class="sr">Access you need</span><select name="role">
           ${Object.entries(ASKABLE).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label>
         <button type="submit" class="btn primary">Request access</button></form><p class="hist">An AIGPI admin approves each request.`;
-    box.innerHTML = `<p>Signed in as ${esc(state.user.email)} · ${what} ${link("signout","Sign out")}</p>${note}`;
+    box.innerHTML = `<p>Signed in as ${esc(state.user.email)} · ${what} ${link("set-pw","Set password")} ${link("signout","Sign out")}</p>${note}`;
   } else if (state.mode==="code") {
     box.innerHTML = `<form id="code">${field("code","Code from email","text",'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required')}
       <button type="submit" class="btn">Continue</button></form>
-      <p>We emailed a code to ${esc(state.pendingEmail)}. ${link("to-signin","Back to sign in")}</p>${note}`;
+      <p>We emailed a code to ${esc(state.pendingEmail)}. If the email has a link instead of a code, open the link, then choose <strong>Set password</strong>. ${link("to-signin","Back to sign in")}</p>${note}`;
   } else if (state.mode==="forgot") {
     box.innerHTML = `<form id="forgot">${field("email","Email","email",`autocomplete="email" required value="${esc(state.lastEmail||"")}"`)}
       <button type="submit" class="btn">Email me a code</button></form>
@@ -594,7 +596,7 @@ async function renderPeople(msg, isErr){
   box.innerHTML = `<h2 id="people-h">People</h2>
     ${msg?`<p role="status" class="${isErr?"err":""}">${esc(msg)}</p>`:""}
     <h3>Waiting for approval (${reqs.length})</h3>
-    ${reqs.length ? `<p class="hist">Approve only people you know asked for access. Anyone can create an account, but only approved people can do anything with it.</p>
+    ${reqs.length ? `<p class="hist">Approve only people you know asked for access. Bill Watch doesn't verify email addresses, so anyone could type in someone else's. If you're not sure, check with the person directly (by phone or a known email) before approving.</p>
       <table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
       ${reqs.map(r=>`<tr><td>${esc(r.name||"")}</td><td>${esc(r.email)} <span class="hist">${esc(when(r.created_at))}</span></td>
         <td>${roleSel(`data-approve-role="${esc(r.user_id)}" aria-label="Access for ${esc(r.email)}"`, r.requested_role)}</td>
@@ -679,6 +681,8 @@ async function addMaicNote(form){
 document.addEventListener("click", async e => {
   const v = e.target.closest("[data-view]"); if (v) { state.view = v.dataset.view; state.shown = 60; if (searching()) { state.q = ""; document.getElementById("q").value = ""; } render(); return; }
   if (e.target.id==="signout") { await state.sb.auth.signOut(); state.mode = null; checkUser(); return; }
+  if (e.target.id==="set-pw") { state.mode = "newpw"; renderAccount(); return; }
+  if (e.target.id==="cancel-pw") { state.mode = null; renderAccount(); return; }
   const go = {"to-signin":null, "to-create":"create", "to-forgot":"forgot"};
   if (e.target.id in go) { state.mode = go[e.target.id]; renderAccount(); return; }
   if (e.target.id==="withdraw") { await state.sb.from("access_requests").delete().eq("user_id", state.user.id); checkUser(); return; }
