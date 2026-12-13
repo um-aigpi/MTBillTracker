@@ -723,7 +723,7 @@ document.addEventListener("submit", async e => {
     else { state.mode = null; checkUser(); }
   } else if (f.id==="forgot") { stop();
     state.pendingEmail = f.email.value.trim();
-    const {error} = await state.sb.auth.signInWithOtp({email: state.pendingEmail, options:{shouldCreateUser:false}});
+    const {error} = await state.sb.auth.signInWithOtp({email: state.pendingEmail, options:{shouldCreateUser:false, emailRedirectTo: location.origin + location.pathname}});
     if (error) renderAccount("Couldn't send the code: " + error.message, true); else { state.mode = "code"; renderAccount(); }
   } else if (f.id==="code") { stop();
     const {error} = await state.sb.auth.verifyOtp({email: state.pendingEmail, token: f.code.value.trim(), type: "email"});
