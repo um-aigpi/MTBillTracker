@@ -539,11 +539,11 @@ function renderAccount(msg, isErr){
   } else if (state.mode==="code") {
     box.innerHTML = `<form id="code">${field("code","Code from email","text",'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required')}
       <button type="submit" class="btn">Continue</button></form>
-      <p>We emailed a code to ${esc(state.pendingEmail)}. If the email has a link instead of a code, open the link, then choose <strong>Set password</strong>. ${link("to-signin","Back to sign in")}</p>${note}`;
+      <p>We emailed ${esc(state.pendingEmail)}. <strong>Open the link in that email on this device</strong>, and Bill Watch will ask you to choose a password. If the email shows a code instead, enter it here. ${link("to-signin","Back to sign in")}</p>${note}`;
   } else if (state.mode==="forgot") {
     box.innerHTML = `<form id="forgot">${field("email","Email","email",`autocomplete="email" required value="${esc(state.lastEmail||"")}"`)}
-      <button type="submit" class="btn">Email me a code</button></form>
-      <p>We'll email a one-time code so you can set a new password. ${link("to-signin","Back to sign in")}</p>${note}`;
+      <button type="submit" class="btn">Email me a sign-in link</button></form>
+      <p>We'll email you a one-time link so you can set a new password. ${link("to-signin","Back to sign in")}</p>${note}`;
   } else if (state.mode==="create") {
     box.innerHTML = `<form id="create">${field("name","Your name","text",'autocomplete="name" required')}
       ${field("email","Email","email",`autocomplete="email" required value="${esc(state.lastEmail||"")}"`)}
@@ -750,6 +750,8 @@ document.getElementById("more").addEventListener("click", () => { state.shown +=
 window.addEventListener("pagehide", () => { if (state.feed) store.set("bw-last-visit-"+state.session, state.feed.generated); });
 
 if (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) {
+  // Arrived from an emailed sign-in or reset link: go straight to choosing a password.
+  if (/type=(magiclink|recovery)/.test(location.hash)) state.mode = "newpw";
   state.sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
   state.sb.auth.onAuthStateChange((ev) => { if (ev==="SIGNED_OUT") checkUser(); });
   renderAccount();
