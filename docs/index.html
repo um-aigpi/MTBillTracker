@@ -426,15 +426,15 @@ const searching = () => !!state.q.trim();
 function filtered(){
   const f = state.feed; if(!f) return [];
   const view = VIEWS.find(v=>v.id===state.view) || VIEWS[0];
-  return f.items.filter(i => (searching() || view.test(i)) && matchesFilters(i));
+  return f.items.filter(i => view.test(i) && matchesFilters(i));
 }
 function renderViews(){
   const f = state.feed; if(!f) return;
   const base = f.items.filter(matchesFilters);
   document.getElementById("views").innerHTML = VIEWS.filter(v=>!v.reviewer||state.reviewer)
-    .map(v=>`<button type="button" data-view="${v.id}" aria-pressed="${!searching() && v.id===state.view}">${esc(v.label)} (${base.filter(v.test).length})</button>`).join("");
+    .map(v=>`<button type="button" data-view="${v.id}" aria-pressed="${v.id===state.view}">${esc(v.label)} (${base.filter(v.test).length})</button>`).join("");
   document.getElementById("view-note").textContent = searching()
-    ? "Searching every bill in this session. Clear the search to go back to a single view; the numbers show where your matches fall."
+    ? `Showing matches in ${(VIEWS.find(v=>v.id===state.view)||VIEWS[0]).label}. Choose another tab to narrow your matches; the numbers show where they fall. Clear the search to see everything again.`
     : (VIEWS.find(v=>v.id===state.view)||VIEWS[0]).note + (state.tag ? " Counts include your topic filter." : "");
 }
 function renderTopics(){
@@ -454,7 +454,7 @@ function render(){
   const items = filtered();
   const list = document.getElementById("list");
   list.innerHTML = items.length ? items.slice(0,state.shown).map(itemHTML).join("")
-    : (searching() ? `<li class="empty">No bill matches in the ${esc(f.label)} session${state.tag?" with this topic filter":""}. Try another session, or check the number in <a href="https://bills.legmt.gov/" target="_blank" rel="noopener">Bill Explorer</a>.</li>`
+    : (searching() ? `<li class="empty">No bill matches in ${esc((VIEWS.find(v=>v.id===state.view)||VIEWS[0]).label)} for the ${esc(f.label)} session${state.tag?" with this topic filter":""}.${state.view!=="all"?" Choose All bills to search everything.":""} Try another session, or check the number in <a href="https://bills.legmt.gov/" target="_blank" rel="noopener">Bill Explorer</a>.</li>`
                    : `<li class="empty">Nothing in this view. Pick All topics or try another view.</li>`);
   document.getElementById("more").hidden = items.length <= state.shown;
   const nNew = lastVisit ? f.items.filter(i=>i.updated && i.updated>lastVisit).length : 0;
@@ -679,7 +679,7 @@ async function addMaicNote(form){
 
 /* ---------- events ---------- */
 document.addEventListener("click", async e => {
-  const v = e.target.closest("[data-view]"); if (v) { state.view = v.dataset.view; state.shown = 60; if (searching()) { state.q = ""; document.getElementById("q").value = ""; } render(); return; }
+  const v = e.target.closest("[data-view]"); if (v) { state.view = v.dataset.view; state.preSearchView = null; state.shown = 60; render(); return; }
   if (e.target.id==="signout") { await state.sb.auth.signOut(); state.mode = null; checkUser(); return; }
   if (e.target.id==="set-pw") { state.mode = "newpw"; renderAccount(); return; }
   if (e.target.id==="cancel-pw") { state.mode = null; renderAccount(); return; }
@@ -744,7 +744,13 @@ document.addEventListener("toggle", e => {
 document.getElementById("session").addEventListener("change", e => {
   state.session = e.target.value; store.set("bw-session", state.session); state.shown = 60; state.tag = ""; load(); });
 document.getElementById("tag").addEventListener("change", e => { state.tag = e.target.value; state.shown = 60; render(); });
-document.getElementById("q").addEventListener("input", e => { state.q = e.target.value; state.shown = 60; render(); });
+document.getElementById("q").addEventListener("input", e => {
+  const was = searching(); state.q = e.target.value; state.shown = 60;
+  // A new search looks through every bill; tabs then narrow the matches. Clearing it returns to your tab.
+  if (!was && searching()) { state.preSearchView = state.view; state.view = "all"; }
+  else if (was && !searching() && state.preSearchView) { state.view = state.preSearchView; state.preSearchView = null; }
+  render();
+});
 document.getElementById("refresh").addEventListener("click", load);
 document.getElementById("more").addEventListener("click", () => { state.shown += 60; render(); });
 window.addEventListener("pagehide", () => { if (state.feed) store.set("bw-last-visit-"+state.session, state.feed.generated); });
