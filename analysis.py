@@ -132,7 +132,7 @@ class Analyzer:
         d = self._found(self.direct, hay)
         if d:
             score += self.w["direct"]
-            signals.append({"type": "Direct tribal terms", "detail": d[:8]})
+            signals.append({"type": "Direct Tribal terms", "detail": d[:8]})
         subj = [s for s in (subjects or []) if any(s.lower().startswith(x) for x in self.subjects)]
         if subj:
             score += self.w["direct"]
@@ -141,7 +141,7 @@ class Analyzer:
         areas = self.law_area_hits(cites)
         if areas:
             score += self.w["law_area"]
-            signals.append({"type": "Amends tribal-related law", "detail": areas})
+            signals.append({"type": "Amends Tribal-related law", "detail": areas})
         g = self._found(self.geo, hay)
         if g:
             score += self.w["geography"]

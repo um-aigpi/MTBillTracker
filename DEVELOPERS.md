@@ -72,9 +72,10 @@ Tables in `billwatch.db`:
 | `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, All Pathways, All bills), search, topic menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
 | `faq.html` | FAQ and glossary for tribal legislators, MAIC, AIGPI and the public. |
 | `participate.html` | "Watch and take part": three steps (find the hearing, watch live, speak up) linking to the Legislature's official sites, plus testimony tips and a Share button. Bill links open it as `participate.html?bill=HB%20101&title=…&link=…` so the page names that bill. It only accepts a `link` that points to bills.legmt.gov. |
-| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v15`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
+| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v20`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
 | `manifest.webmanifest` | App name, colors and icons for installing to the home screen. |
 | `brand/`, `icons/` | AIGPI logo, emblem, and app icons. |
+| `legislators.json` | Generated each sync: legislators' names as Bill Explorer spells them, used to suggest names when an admin adds a MAIC member. |
 | `config.js` | Generated from `config.yaml`: Supabase URL and key, Pathways and MAIC lists. **Generated; don't edit.** |
 | `sessions.json` | Generated list of sessions available in the session menu. |
 | `feed-YYYY.json` | Generated, one per session: every item, with full detail for flagged items and a slim record for the rest. |
@@ -87,9 +88,10 @@ Tables in `billwatch.db`:
 | `upgrade-v2.sql` | Adds roles: the `people` table (admin, reviewer, maic), seeds the first admin, and adds `maic_watch` and `maic_notes` (public or private) with row-level security, plus `keep_an_admin` so the last admin can't be removed. |
 | `upgrade-v3.sql` | Password sign-in. Binds `people` to `auth.users` by `user_id`. Adds `my_role()` and the `access_requests` table, `approve_request()`, and `pending_access_requests()`, which returns only a count, for the GitHub notice. |
 
+| `upgrade-v5.sql` | The MAIC member list (`maic_members`): anyone can read it, only admins can change it. Seeded with the 2027 members. |
 | `upgrade-v4.sql` | Security hardening: records the one-time email linking as done, so unverified accounts are never linked by email; stops an approval from moving an existing person's access to a different account; adds size limits on notes and requests. |
 
-All four scripts can be run again safely.
+All the scripts can be run again safely.
 
 Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `approve_request(req_user, new_role)`, `pending_access_requests()`.
 
@@ -115,3 +117,10 @@ Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `approve
 - The publishable Supabase key is meant to be public. Row-level security protects the data. Never put the secret or service_role key in the repo or in `config.yaml`.
 - Email addresses on new accounts aren't verified while Confirm email is off. Access comes only from an admin approval, so admins should confirm who they're approving.
 - The Python pipeline uses parameterized SQL; column names in its SQL come from the code, never from outside data.
+
+## MAIC members, links and exports (app details)
+
+- **MAIC members** live in the Supabase table `maic_members`, edited on the People page by admins. The app reads the list on every visit and matches it against each bill's sponsor, requester, and "by request of" names in the browser (`memberRoles`). Every word of a member's name (or another spelling) must appear in one person's name; hyphenated names stay whole. The pipeline uses the same list and rules (`load_maic_members`, `maic_member_roles`) for the feed and digest, and falls back to `config.yaml` if Supabase isn't set up.
+- **Bill text links** add `?open_tab=bill` (bills and past sessions) or `?open_tab=lctext` (drafts) to the Bill Explorer address, which opens that tab (`textTabUrl`).
+- **Exports** are built in the browser from what the signed-in person can already see: the current tab with its topic, search, and member filters. "Download spreadsheet" writes a CSV, with cells that start with `=`, `+`, `-`, or `@` prefixed so spreadsheets don't run them as formulas. "Print or save as PDF" fills `#print-area` and prints it; it stops at 400 bills. AIGPI internal notes are fetched only for reviewers at export time.
+- **Long tables**: Supabase returns at most 1,000 rows per request, so `fetchAll` reads reviews, notes, and the watchlist a page at a time.

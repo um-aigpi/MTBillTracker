@@ -197,6 +197,15 @@ def main():
             and i["consultation"] == "present" and "#/bill/20191/LC0099" in i["link"]
             and i["by_request_of"] == "State-Tribal Relations Committee")(f["items"][0]))(
             json.loads((work / "docs" / "feed-2019.json").read_text())),
+        "Member names: first name and hyphen rules": (lambda bw: (setattr(bw, "MAIC_MEMBERS", [
+            bw.member_entry("Thedis Crowe"), bw.member_entry("Jacinda Morigeau"),
+            bw.member_entry("Natalie O'Neal", "Natalie Weeks O'Neal")]) or True) and
+            [m["member"] for m in bw.maic_member_roles({"sponsor": "Seekins-Crowe, Kerri (R)"})] == [] and
+            [m["member"] for m in bw.maic_member_roles({"sponsor": "Crowe, Thedis (D)"})] == ["Thedis Crowe"] and
+            [m["member"] for m in bw.maic_member_roles({"sponsor": "Morigeau, Shane (D)"})] == [] and
+            [m["member"] for m in bw.maic_member_roles({"requester": "Morigeau, Jacinda (D)"})] == ["Jacinda Morigeau"] and
+            [m["member"] for m in bw.maic_member_roles({"sponsor": "Weeks O\u2019Neal, Natalie (D)"})] == ["Natalie O'Neal"] and
+            [m["member"] for m in bw.maic_member_roles({"by_request_of": "Fox, Mike (D); Morigeau, Jacinda (D)"})] == ["Jacinda Morigeau"])(bw),
         "Session list labeled": [x["label"] for x in json.loads((work / "docs" / "sessions.json").read_text())["sessions"]] == ["2027", "2025", "2019"],
     }
     for k, v in checks.items():

@@ -190,7 +190,7 @@ def screen_item(db, an, key):
     if r["tribal"] != "none" and (old is None or rank[r["tribal"]] > rank.get(old["tribal"], 0)):
         add_event(db, key, "flagged", f"Tribal interests {r['tribal']} ({r['basis']})", 1 if r["tribal"] == "likely" else 0)
     if r["gap"] and r["basis"] == "full text" and (old is None or not old["gap"] or old["basis"] != "full text"):
-        add_event(db, key, "gap", "Text has no tribal consultation provision"
+        add_event(db, key, "gap", "Text has no Tribal consultation provision"
                   + (" (notice only)" if r["consultation"] == "notice only" else ""), 1)
     return r
 
@@ -279,7 +279,7 @@ def fetch_documents(cfg, db, api, an, key):
             if ch["consultation_change"]:
                 bits.append(f"consultation {ch['consultation_change']}")
             if ch["tribal_change"]:
-                bits.append(f"tribal interests {ch['tribal_change']}")
+                bits.append(f"Tribal interests {ch['tribal_change']}")
             add_event(db, key, "amended", f"{title}: " + "; ".join(bits), 2 if ch["consultation_removed"] else 0)
             if ch["consultation_removed"]:
                 add_event(db, key, "consultation_removed",
@@ -387,6 +387,19 @@ def legmt_sync(cfg, session_id=None, api=None, quiet=False, text_for="changed", 
         print(f"Baseline load: {n} events recorded without alerts")
     meta_set(db, f"legmt_synced:{sid}", now())
     db.commit()
+    export_legislators(cfg, api)
+
+
+def export_legislators(cfg, api):
+    """Legislators' names for the admin's "Add MAIC member" box, so names are spelled as Bill Explorer spells them."""
+    try:
+        people = (api.legislators() or {}).values()
+        names = sorted({f"{(p.get('firstName') or '').strip()} {(p.get('lastName') or '').strip()}".strip()
+                        for p in people if p.get("lastName")})
+        if names:
+            (cfg["_site"] / "legislators.json").write_text(json.dumps(names), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001 - optional helper file
+        print(f"Legislator names not exported ({e})")
 
 
 def fetch_latest_version(cfg, db, api, key):
@@ -633,7 +646,7 @@ def pull_reviews(cfg):
         if rv.get("tribal_interest") == "confirmed" and (not old or old["tribal_interest"] != "confirmed"):
             c = {"no": "no consultation provision", "partial": "partial consultation provision",
                  "yes": "has a consultation provision"}.get(rv.get("consultation"), "consultation not yet assessed")
-            add_event(db, rv["item_key"], "aigpi_confirmed", f"AIGPI confirmed tribal interests; {c}",
+            add_event(db, rv["item_key"], "aigpi_confirmed", f"AIGPI confirmed Tribal interests; {c}",
                       2 if rv.get("consultation") in ("no", "partial") else 1)
         n += 1
     db.commit()
@@ -641,21 +654,50 @@ def pull_reviews(cfg):
 
 
 # --------------------------------------------------------------------------- describing items
-MAIC_MEMBERS = []  # set from config.yaml maic.members at feed time
+MAIC_MEMBERS = []  # [{"name":..., "match": [[tokens], ...]}], loaded at feed time
+
+
+def name_words(text):
+    """Lower-case words of a name; hyphenated names stay whole, so "Crowe" never matches "Seekins-Crowe"."""
+    text = (text or "").lower().replace("\u2019", "'")
+    return [w for w in re.split(r"[\s,().]+", text) if w]
+
+
+def member_entry(name, match_names=None):
+    names = [name] + [n for n in (match_names or "").split(";") if n.strip()]
+    return {"name": name.strip(), "match": [name_words(n) for n in names if name_words(n)]}
+
+
+def load_maic_members(cfg):
+    """The MAIC member list: from Supabase (managed by admins in the app), else config.yaml."""
+    rc = cfg.get("review") or {}
+    if rc.get("supabase_url") and rc.get("supabase_anon_key"):
+        key = rc["supabase_anon_key"]
+        hdr = {"apikey": key}
+        if not key.startswith("sb_"):
+            hdr["Authorization"] = f"Bearer {key}"
+        try:
+            r = requests.get(rc["supabase_url"].rstrip("/") + "/rest/v1/maic_members",
+                             params={"select": "name,match_names", "active": "eq.true"}, headers=hdr, timeout=30)
+            if r.status_code == 200:
+                return [member_entry(m["name"], m.get("match_names")) for m in r.json() if m.get("name")]
+        except requests.RequestException as e:
+            print(f"MAIC members: couldn't load from Supabase ({e}); using config.yaml")
+    return [member_entry(str(m)) for m in ((cfg.get("maic") or {}).get("members") or []) if m]
 
 
 def maic_member_roles(rec):
-    """Which MAIC members sponsor or requested this bill, matched on last name (and first name if given)."""
+    """Which MAIC members sponsor or requested this bill. Each person in a field is checked
+    separately, and every word of the member's name must appear in that person's name."""
     out = []
     for m in MAIC_MEMBERS:
-        parts = [p.strip().lower() for p in m.replace(",", " ").split() if p.strip()]
-        if not parts:
-            continue
         for role, field in (("sponsor", rec.get("sponsor")), ("requester", rec.get("requester")),
                             ("by request of", rec.get("by_request_of"))):
-            f = (field or "").lower()
-            if f and all(re.search(r"\b%s\b" % re.escape(p), f) for p in parts):
-                out.append({"member": m, "role": role})
+            for person in (field or "").split(";"):
+                words = set(name_words(person))
+                if words and any(all(t in words for t in toks) for toks in m["match"]):
+                    out.append({"member": m["name"], "role": role})
+                    break
     return out
 
 
@@ -725,7 +767,7 @@ def slim(rec):
 
 def export_feed(cfg):
     global MAIC_MEMBERS
-    MAIC_MEMBERS = [str(m) for m in ((cfg.get("maic") or {}).get("members") or []) if m]
+    MAIC_MEMBERS = load_maic_members(cfg)
     db = connect(cfg)
     screen_missing(cfg, db)
     site = cfg["_site"]
@@ -771,7 +813,7 @@ GROUPS = [
     ("confirmed", "Confirmed by AIGPI"),
     ("gap", "Tribal interests likely, no consultation provision"),
     ("likely", "Tribal interests likely"),
-    ("possible", "Possible tribal interests"),
+    ("possible", "Possible Tribal interests"),
 ]
 
 
@@ -799,7 +841,7 @@ def collect_digest(db):
     return out
 
 
-CONSULT_TEXT = {"present": "Consultation provision found", "notice only": "Notice to tribes only, no consultation",
+CONSULT_TEXT = {"present": "Consultation provision found", "notice only": "Notice to Tribes only, no consultation",
                 "absent": "No consultation provision found", "unknown": "No text yet"}
 
 

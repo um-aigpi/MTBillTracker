@@ -42,17 +42,18 @@ A year can take an hour or two. Each run handles up to 1,500 bills; if the log e
 People sign in with email and password, so everyday sign-in sends no email and isn't held to Supabase's email limit. Access is granted by an admin, inside the app.
 
 1. Create a project at supabase.com.
-2. **SQL Editor → New query:** run `supabase/schema.sql`, then `supabase/upgrade-v2.sql` (check its FIRST ADMIN email), then `supabase/upgrade-v3.sql`.
+2. **SQL Editor → New query:** run `supabase/schema.sql`, then `supabase/upgrade-v2.sql` (check its FIRST ADMIN email), then `supabase/upgrade-v3.sql`, `supabase/upgrade-v4.sql`, and `supabase/upgrade-v5.sql`.
 3. **Authentication → Sign In / Providers → Email:** keep Email on, and turn **Confirm email** off. (Access still needs an admin's approval, so an unconfirmed address gets nothing.)
 4. **Authentication → URL Configuration:** set Site URL to the app URL, and add it under Redirect URLs.
-5. **Authentication → Emails → Magic Link** template: add the code line below. It's used only for **Forgot password?**
-   ```html
-   <p>Your Bill Watch code: <strong>{{ .Token }}</strong></p>
-   ```
+5. **Forgot password?** emails a one-time sign-in link; opening it takes the person to choose a new password. (Editing the email template needs your own email (SMTP) settings in Supabase; the default link works without it.)
 6. Click **Connect** at the top of the project (or **Settings → API Keys**) and copy the **Project URL** and the **publishable key** (starts with `sb_publishable_`) into `config.yaml` under `review:`. Never use the secret key here.
 7. Commit.
 
 **The first admin** must have signed in once before `upgrade-v3.sql` runs (an earlier emailed-link sign-in counts), so the script can link the admin row to that account. If **People** doesn't appear, sign in, then run `upgrade-v3.sql` again. To set a password on an account that only used emailed links, choose **Forgot password?**
+
+**MAIC members:** on **People → MAIC members**, admins add or remove legislators and can pause someone without removing them. Bills those legislators sponsor or requested appear in the MAIC tab, with a menu to pick one member. Changes show right away; nothing in the code or `config.yaml` needs editing. Type names as Bill Explorer spells them (the box suggests names); if a member shows 0 bills, check the spelling or add another spelling.
+
+**Exports:** signed-in people can print a tab (or save it as a PDF) or download it as a spreadsheet, with the notes they're allowed to see.
 
 **Getting access:** a person chooses **Create account**, then **Request access** as a MAIC member or AIGPI reviewer. Within about an hour, the **Access requests** workflow opens a GitHub issue, "Bill Watch: access requests waiting (N)", assigned to the GitHub users under `review: notify_github` in `config.yaml`, and GitHub emails them. The issue gives only a count, never names or emails, because the repo is public, and it closes itself when nothing is waiting. Admins should also **Watch** the repo (Custom → Issues) so they get the email even when they aren't assigned. An admin opens **People** (it shows how many are waiting), checks the request is real, picks the role, and approves. Admins can change roles or remove people there too.
 

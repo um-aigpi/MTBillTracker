@@ -15,7 +15,7 @@
 <style>
 :root{
   --paper:#f6f2ee; --surface:#ffffff; --ink:#2a1a20; --muted:#5b4b50; --rule:#ddd3cc;
-  --river:#663040; --copper:#c08040; --stone:#d3ccc4; --focus:#c08040; --plaque:transparent;
+  --river:#663040; --copper:#c08040; --stone:#d3ccc4; --focus:#875520; --plaque:transparent;
   --display:"Jost","Futura","Century Gothic","Avenir Next",system-ui,sans-serif;
   color-scheme:light;
 }
@@ -81,6 +81,7 @@ footer p{margin:0}
   border-radius:8px;background:var(--river);color:#fff;font-family:var(--display);font-weight:600;font-size:1.05rem;text-decoration:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#1b1316}}
 .btn.alt{background:transparent;color:var(--river);border:2px solid var(--river)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.alt{color:var(--river)}}
 .ways{margin:.4rem 0;padding-left:1.2rem}.ways li{margin:.35rem 0}
 .billnote{background:var(--surface);border:2px solid var(--copper);border-radius:8px;padding:.8rem 1rem;margin:0 0 1rem;font-size:1.05rem}
 .tips{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:.6rem 1.1rem;margin-top:1.2rem}
@@ -159,7 +160,7 @@ button.btn{border:0;cursor:pointer}
 
     <section class="contact" aria-labelledby="help-h">
       <h2 id="help-h">Need help?</h2>
-      <p>Call the Legislative Information Desk at <a href="tel:+14064444800">(406) 444-4800</a>. To ask for an accommodation, use the <a href="https://www.legmt.gov/ada/" target="_blank" rel="noopener">accommodation request</a>, ideally at least two business days before the meeting. For help with consultation language or a bill affecting tribal nations, contact <a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">AIGPI</a>.</p>
+      <p>Call the Legislative Information Desk at <a href="tel:+14064444800">(406) 444-4800</a>. To ask for an accommodation, use the <a href="https://www.legmt.gov/ada/" target="_blank" rel="noopener">accommodation request</a>, ideally at least two business days before the meeting. For help with consultation language or a bill affecting Tribal nations, contact <a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">AIGPI</a>.</p>
       <p class="small">Session procedures can change. The Legislature's <a href="https://www.legmt.gov/participate/" target="_blank" rel="noopener">Participate page</a> has the current rules.</p>
     </section>
   </main>
@@ -179,7 +180,7 @@ button.btn{border:0;cursor:pointer}
       ? bill+" is still a draft. You can testify once it's introduced and scheduled for a hearing. Until then, you can watch, and send a message to legislators."
       : "You're taking part on "+bill+(title?" ("+title+")":"")+". Keep the bill number handy: you'll need it to sign up.";
     n.hidden=false;
-    if(/^https:\/\/bills\.legmt\.gov\//.test(link)) { var b=document.getElementById("bill-link"); b.href=link; b.textContent="Open "+bill+" in Bill Explorer"; }
+    if(/^https:\/\/bills\.legmt\.gov\//.test(link)) { var b=document.getElementById("bill-link"); b.href=link; b.textContent="Read "+bill+" on legmt.gov"; }
   }
   var url=location.origin+location.pathname+(bill?"?bill="+encodeURIComponent(bill):"");
   document.getElementById("share").addEventListener("click",function(){
