@@ -69,10 +69,10 @@ Tables in `billwatch.db`:
 
 | Path | Purpose |
 |---|---|
-| `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, All Pathways, All bills), search, topic menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
+| `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, Pathways, All bills) shown in three labeled groups (`TAB_GROUPS`), search, a Filters panel (session and topic), an account menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
 | `faq.html` | FAQ and glossary for tribal legislators, MAIC, AIGPI and the public. |
 | `participate.html` | "Watch and take part": three steps (find the hearing, watch live, speak up) linking to the Legislature's official sites, plus testimony tips and a Share button. Bill links open it as `participate.html?bill=HB%20101&title=…&link=…` so the page names that bill. It only accepts a `link` that points to bills.legmt.gov. |
-| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v20`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
+| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v21`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
 | `manifest.webmanifest` | App name, colors and icons for installing to the home screen. |
 | `brand/`, `icons/` | AIGPI logo, emblem, and app icons. |
 | `legislators.json` | Generated each sync: legislators' names as Bill Explorer spells them, used to suggest names when an admin adds a MAIC member. |

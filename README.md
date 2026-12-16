@@ -22,7 +22,7 @@ Screens every Montana LC draft and bill for **tribal interests** and **tribal co
 
 **AIGPI review.** Reviewers sign in on the app with an email link, then mark each item *confirmed*, *not implicated*, or *not yet reviewed*, and record whether the text has a consultation provision (yes, partial, no). Confirmed items get the **AIGPI tracking** flag. Items amended after review show *Amended since AIGPI review* and return to the queue. Public notes show to everyone; internal notes are reviewers only. Every change is logged.
 
-**Publishes** everything to the app (public, per your choice): views for Needs attention, Tribal interests, AIGPI tracking, Review queue (reviewers only), and All Pathways, plus a session picker (2027 and any past years you load), Pathways filter, and search. The numbers on the view buttons count what that view would show with your current Pathways and search filters.
+**Publishes** everything to the app (public, per your choice): views for Needs attention, Tribal interests, AIGPI tracking, Review queue (reviewers only), Pathways, MAIC, and All bills, plus a session picker (2027 and any past years you load), Pathways filter, and search. The numbers on the view buttons count what that view would show with your current Pathways and search filters.
 
 ## Setup
 
