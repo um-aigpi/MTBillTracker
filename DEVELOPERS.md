@@ -72,7 +72,7 @@ Tables in `billwatch.db`:
 | `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, Pathways, All bills) shown in three labeled groups (`TAB_GROUPS`), search, a Filters panel (session and topic), an account menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
 | `faq.html` | FAQ and glossary for tribal legislators, MAIC, AIGPI and the public. |
 | `participate.html` | "Watch and take part": three steps (find the hearing, watch live, speak up) linking to the Legislature's official sites, plus testimony tips and a Share button. Bill links open it as `participate.html?bill=HB%20101&title=…&link=…` so the page names that bill. It only accepts a `link` that points to bills.legmt.gov. |
-| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v21`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
+| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v22`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
 | `manifest.webmanifest` | App name, colors and icons for installing to the home screen. |
 | `brand/`, `icons/` | AIGPI logo, emblem, and app icons. |
 | `legislators.json` | Generated each sync: legislators' names as Bill Explorer spells them, used to suggest names when an admin adds a MAIC member. |
@@ -88,12 +88,13 @@ Tables in `billwatch.db`:
 | `upgrade-v2.sql` | Adds roles: the `people` table (admin, reviewer, maic), seeds the first admin, and adds `maic_watch` and `maic_notes` (public or private) with row-level security, plus `keep_an_admin` so the last admin can't be removed. |
 | `upgrade-v3.sql` | Password sign-in. Binds `people` to `auth.users` by `user_id`. Adds `my_role()` and the `access_requests` table, `approve_request()`, and `pending_access_requests()`, which returns only a count, for the GitHub notice. |
 
+| `upgrade-v6.sql` | The advocate (view only) role: `is_advocate()`, read access to the MAIC watchlist, AIGPI internal notes, and review history; approvals allow it. Advocates pass no write policy. |
 | `upgrade-v5.sql` | The MAIC member list (`maic_members`): anyone can read it, only admins can change it. Seeded with the 2027 members. |
 | `upgrade-v4.sql` | Security hardening: records the one-time email linking as done, so unverified accounts are never linked by email; stops an approval from moving an existing person's access to a different account; adds size limits on notes and requests. |
 
 All the scripts can be run again safely.
 
-Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `approve_request(req_user, new_role)`, `pending_access_requests()`.
+Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `is_advocate()`, `approve_request(req_user, new_role)`, `pending_access_requests()`.
 
 ## `tests/`
 

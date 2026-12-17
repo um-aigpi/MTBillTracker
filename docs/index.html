@@ -293,7 +293,7 @@ const LEVEL = {likely:["Tribal interests likely",3], possible:["Possible Tribal 
 const CONSULT = {
   "absent": ["No consultation provision","c-gap"], "notice only": ["Notice to Tribes only, no consultation","c-gap"],
   "present": ["Has a consultation provision","c-ok"], "unknown": ["No text yet","c-unk"]};
-const ROLES = {admin:"AIGPI admin", reviewer:"AIGPI reviewer", maic:"MAIC member"};
+const ROLES = {admin:"AIGPI admin", reviewer:"AIGPI reviewer", maic:"MAIC member", advocate:"Advocate (view only)"};
 // Tabs are shown in three labeled groups.
 const TAB_GROUPS = [
   {id:"watch",  label:"Watch for",  ids:["attention","tribal","tracking"]},
@@ -420,6 +420,18 @@ function reviewForm(i){
     <h3>AIGPI internal notes</h3><ul class="notes"><li class="hist">Loading…</li></ul>
   </form>`;
 }
+// Advocates see AIGPI's review and internal notes but can't change them.
+function reviewReadOnly(i){
+  const r = reviewOf(i);
+  const ti = {confirmed:"Confirmed: Tribal interests implicated", not_implicated:"Not implicated"}[r.tribal_interest] || "Not yet reviewed";
+  const co = {yes:"Yes", partial:"Partial or notice only", no:"No"}[r.consultation] || "Not recorded";
+  return `<div class="review readonly" data-key="${esc(i.key)}">
+    <h3>AIGPI review</h3>
+    <p>${esc(ti)}. Consultation provision: ${esc(co)}.${r.reviewer_email?` <span class="hist">Last saved by ${esc(r.reviewer_email)} ${esc(when(r.updated_at))}.</span>`:""}</p>
+    ${r.public_note?`<p>${esc(r.public_note)}</p>`:""}
+    <h3>AIGPI internal notes</h3><ul class="notes"><li class="hist">Loading…</li></ul>
+  </div>`;
+}
 function noteLi(n){
   const mine = state.user && n.author_email && n.author_email.toLowerCase()===state.user.email.toLowerCase();
   return `<li><span class="vis vis-${esc(n.visibility)}">${n.visibility==="private"?"MAIC + AIGPI":"Public"}</span>${esc(n.note)}
@@ -454,6 +466,7 @@ function maicArea(i){
 function reviewArea(i){
   const maic = maicArea(i);
   if (state.reviewer) return maic + reviewForm(i);
+  if (state.advocate) return maic + reviewReadOnly(i);
   return maic;
 }
 function itemHTML(i){
@@ -561,7 +574,7 @@ function renderViews(){
   const base = f.items.filter(matchesFilters);
   const btn = v => `<button type="button" data-view="${v.id}" aria-pressed="${v.id===state.view}">${esc(v.label)} <span class="n">${base.filter(v.test).length}</span></button>`;
   document.getElementById("views").innerHTML = TAB_GROUPS
-    .map(g => ({...g, views: g.ids.map(id => VIEWS.find(v=>v.id===id)).filter(v => v && (!v.reviewer || state.reviewer))}))
+    .map(g => ({...g, views: g.ids.map(id => VIEWS.find(v=>v.id===id)).filter(v => v && (!v.reviewer || state.aigpiView))}))
     .filter(g => g.views.length)
     .map(g => `<div class="tg" role="group" aria-labelledby="tg-${g.id}"><span class="tg-l" id="tg-${g.id}">${g.label}</span>
         <div class="seg">${g.views.map(btn).join("")}</div></div>`).join("");
@@ -645,7 +658,7 @@ async function loadMaic(){
   if (!state.sb) return;
   const n = await fetchAll(() => state.sb.from("maic_notes").select("*").order("created_at").order("id"));
   if (!n.error && n.data) for (const x of n.data) (state.maicNotes[x.item_key] ||= []).push(x);
-  if (state.maic || state.reviewer) {
+  if (state.maic || state.reviewer || state.advocate) {
     const w = await fetchAll(() => state.sb.from("maic_watch").select("*").order("item_key"));
     if (!w.error && w.data) state.watch = Object.fromEntries(w.data.map(r=>[r.item_key, r]));
   }
@@ -687,7 +700,7 @@ async function load(){
 function announce(text){ const a = document.getElementById("announce"); a.textContent = ""; setTimeout(() => { a.textContent = text; }, 60); }
 
 /* ---------- sign-in: email and password; an admin approves access ---------- */
-const ASKABLE = {maic:"MAIC member", reviewer:"AIGPI reviewer"};
+const ASKABLE = {maic:"MAIC member", advocate:"Advocate (view only)", reviewer:"AIGPI reviewer"};
 function renderAccount(msg, isErr){
   const outer = document.getElementById("account");
   if (!state.sb) { outer.innerHTML = ""; return; }
@@ -757,7 +770,10 @@ async function checkUser(){
   } else state.mode = state.mode==="newpw" ? null : state.mode;
   state.reviewer = state.role==="admin" || state.role==="reviewer";
   state.maic = state.role==="maic";
-  if (!state.reviewer && state.view==="queue") state.view = "attention";
+  state.advocate = state.role==="advocate";
+  // Who may look at AIGPI's review queue and internal notes: reviewers (who can also edit) and advocates (read only).
+  state.aigpiView = state.reviewer || state.advocate;
+  if (!state.aigpiView && state.view==="queue") state.view = "attention";
   if (state.role!=="admin") state.peopleOpen = false;
   await loadMaic();
   renderAccount(); renderPeople(); render();
@@ -808,7 +824,7 @@ async function exportRows(){
   const items = filtered();
   const view = (VIEWS.find(v=>v.id===state.view)||VIEWS[0]).label;
   let internal = {};
-  if (state.reviewer && items.length) {          // AIGPI internal notes, read only when exporting
+  if (state.aigpiView && items.length) {         // AIGPI internal notes, read only when exporting
     const keys = items.map(i=>i.key);
     for (let k = 0; k < keys.length; k += 150) {
       const chunk = keys.slice(k, k + 150);
@@ -830,7 +846,7 @@ async function exportRows(){
       "MAIC members": memberRoles(i).map(m=>`${m.member} (${m.role})`).join("; "),
       "MAIC watchlist": watched(i) ? "Yes" : "",
       "MAIC notes": notes.map(n=>`[${n.visibility==="private"?"Private: MAIC + AIGPI":"Public"}] ${n.note} (${n.author_name||n.author_email||"MAIC member"}, ${when(n.created_at)})`).join("\n"),
-      ...(state.reviewer ? {"AIGPI internal notes": (internal[i.key]||[]).map(n=>`${n.note} (${n.author_email}, ${when(n.created_at)})`).join("\n")} : {}),
+      ...(state.aigpiView ? {"AIGPI internal notes": (internal[i.key]||[]).map(n=>`${n.note} (${n.author_email}, ${when(n.created_at)})`).join("\n")} : {}),
       "Bill text link": textTabUrl(i.link)}};
   });
   const hasPrivate = rows.some(x => /\[Private/.test(x.cells["MAIC notes"]) || x.cells["AIGPI internal notes"]);
@@ -1052,7 +1068,7 @@ document.addEventListener("submit", async e => {
 });
 document.addEventListener("toggle", e => {
   const d = e.target; if (!(d instanceof HTMLDetailsElement) || !d.open) return;
-  const form = d.querySelector("form.review"); if (form) loadNotes(form);
+  const form = d.querySelector(".review[data-key]"); if (form) loadNotes(form);
 }, true);
 document.getElementById("session").addEventListener("change", e => {
   state.session = e.target.value; store.set("bw-session", state.session); state.shown = 60; state.tag = ""; load(); });
