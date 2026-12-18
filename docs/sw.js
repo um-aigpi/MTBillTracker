@@ -1,6 +1,6 @@
 // Bill Watch service worker: the app works offline; data is network-first.
 // Change CACHE when you edit index.html so phones pick up the new version.
-const CACHE = "billwatch-v22";
+const CACHE = "billwatch-v24";
 const SHELL = ["./", "index.html", "faq.html", "participate.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
                "brand/aigpi-logo-600.png", "brand/aigpi-logo.png", "brand/emblem-64.png"];
 
@@ -25,4 +25,25 @@ self.addEventListener("fetch", e => {
     return;
   }
   e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request)));
+});
+
+// App alerts: show the notification the 4-hour update sent, and open the bill when it's tapped.
+self.addEventListener("push", e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (err) { m = {body: e.data ? e.data.text() : ""}; }
+  const scope = self.registration.scope;
+  const url = typeof m.url === "string" && m.url.startsWith(scope) ? m.url : scope;   // only ever open Bill Watch
+  e.waitUntil(self.registration.showNotification(String(m.title || "Bill Watch").slice(0, 120), {
+    body: String(m.body || "A bill you follow changed.").slice(0, 300),
+    tag: String(m.tag || "billwatch"), renotify: true,
+    icon: "icons/icon-192.png", badge: "brand/emblem-64.png", data: {url}
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  e.waitUntil(clients.matchAll({type: "window", includeUncontrolled: true}).then(list => {
+    for (const c of list) if (c.url.startsWith(self.registration.scope) && "navigate" in c) return c.navigate(url).then(w => w && w.focus());
+    return clients.openWindow(url);
+  }));
 });

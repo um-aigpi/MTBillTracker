@@ -40,6 +40,14 @@ a{color:var(--river)}
 .fld-inline{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-weight:600}
 .exports .hist{flex:1 1 14rem}
 .members-admin input[type=text]{font:inherit;padding:.4rem .6rem;min-height:44px;border:1px solid var(--muted);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
+.alerts fieldset{border:1px solid var(--rule);border-radius:8px;margin:.75rem 0;padding:.5rem .8rem}
+.alerts label.opt{display:flex;gap:.5rem;align-items:flex-start;min-height:44px;color:var(--ink);font-size:.95rem;flex-direction:row}
+.alerts .member-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:0 1rem}
+.alert-list{list-style:none;padding:0;margin:.3rem 0}.alert-list li{padding:.45rem 0;border-top:1px solid var(--rule)}
+.alert-list .hist{display:block;font-size:.85rem}
+.alert-list button.link{text-align:left}
+.alert-choices{margin:.6rem 0 1rem}.alert-choices>summary::before{content:"";width:.45rem;height:.45rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:.6rem}.alert-choices[open]>summary::before{transform:rotate(45deg)}.alert-choices>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.alert-list .new{margin-left:.4rem;background:var(--river);color:var(--paper);border-radius:999px;padding:0 .45rem;font-size:.75rem}
 .members-admin label.opt{display:flex;gap:.5rem;align-items:center;min-height:44px}
 @media (max-width:540px){
   .people .mtable tr{display:block;padding:.6rem 0}
@@ -256,6 +264,7 @@ footer p{margin:0;flex:1 1 16rem}
     <p class="view-note" id="view-note"></p>
   </div>
   <section id="people" class="people" hidden aria-label="People"></section>
+  <section id="alerts-panel" class="people alerts" hidden aria-label="Alerts"></section>
   <div class="metarow">
     <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
     <details class="menu" id="exports" hidden>
@@ -707,7 +716,8 @@ function renderAccount(msg, isErr){
   // Everything about signing in lives in one small menu in the corner.
   const first = state.user ? (state.user.email.split("@")[0].split(/[._-]/)[0] || "Account") : "";
   const label = !state.user ? "Sign in" : esc(first.charAt(0).toUpperCase() + first.slice(1))
-    + (state.role==="admin" && state.requestCount ? ` <span class="badge" aria-label="${state.requestCount} access requests waiting">${state.requestCount}</span>` : "");
+    + (state.role==="admin" && state.requestCount ? ` <span class="badge" aria-hidden="true">${state.requestCount}</span><span class="sr">, ${state.requestCount} access requests waiting</span>` : "")
+    + (state.role && newAlertCount() ? ` <span class="badge alert-badge" aria-hidden="true">${newAlertCount()}</span><span class="sr">, ${newAlertCount()} new alerts</span>` : "");
   if (msg || state.mode) state.acctOpen = true;
   outer.innerHTML = `<details class="acct" id="acct" ${state.acctOpen?"open":""}><summary>${label}</summary><div class="acct-panel" id="acct-panel"></div></details>`;
   outer.querySelector("details").addEventListener("toggle", e => { state.acctOpen = e.target.open; });
@@ -721,8 +731,10 @@ function renderAccount(msg, isErr){
       <button type="submit" class="btn">Save password</button></form><p>Choose a password for ${esc(state.user.email)}. ${link("cancel-pw","Cancel")}</p>${note}`;
   } else if (state.user) {
     let what;
-    if (state.role) what = `<span class="who">${esc(ROLES[state.role])}</span>
-        ${state.role==="admin"?link("people-btn", state.peopleOpen?"Close People":`People${state.requestCount?` (${state.requestCount} waiting)`:""}`):""}`;
+    if (state.role) { const na = newAlertCount();
+      what = `<span class="who">${esc(ROLES[state.role])}</span>
+        ${link("alerts-btn", state.alertsOpen?"Close alerts":`Alerts${na?` (${na} new)`:""}`)}
+        ${state.role==="admin"?link("people-btn", state.peopleOpen?"Close People":`People${state.requestCount?` (${state.requestCount} waiting)`:""}`):""}`; }
     else if (state.roleError) what = `<span class="err">Couldn't check your access: ${esc(state.roleError)}</span>`;
     else if (state.myRequest) what = `Your request for ${esc(ASKABLE[state.myRequest.requested_role])} access is waiting for an AIGPI admin. ${link("withdraw","Withdraw")}`;
     else what = `</p><form id="request">
@@ -775,8 +787,10 @@ async function checkUser(){
   state.aigpiView = state.reviewer || state.advocate;
   if (!state.aigpiView && state.view==="queue") state.view = "attention";
   if (state.role!=="admin") state.peopleOpen = false;
-  await loadMaic();
-  renderAccount(); renderPeople(); render();
+  if (!state.role) state.alertsOpen = false;
+  await Promise.all([loadMaic(), loadAlertPrefs()]);
+  if (state.role && new URLSearchParams(location.search).has("alerts")) state.alertsOpen = true;
+  renderAccount(); renderPeople(); renderAlerts(); render();
 }
 
 /* ---------- People (admins): approve requests, change roles, remove ---------- */
@@ -816,6 +830,126 @@ async function renderPeople(msg, isErr){
     const dl = document.getElementById("legislator-names");
     if (dl) dl.innerHTML = state.legislators.map(n=>`<option value="${esc(n)}">`).join("");
   }
+}
+
+/* ---------- app alerts ----------
+   The 4-hour update sends notifications (see send_app_alerts in billwatch.py). The same rules decide
+   what shows in the Alerts list here, so nothing is lost if a notification is swiped away. */
+const ALERT_GROUPS = {flagged:"flagged", gap:"consultation", consultation_removed:"consultation", hearing:"hearing",
+  introduced:"moves", status_change:"moves", amended:"moves", new_text:"moves", fiscal:"moves", amendment:"moves", aigpi_confirmed:"aigpi"};
+const ALERT_KINDS = [["flagged","Newly flagged for Tribal interests"], ["consultation","Consultation language missing or removed"],
+  ["hearing","Hearings scheduled"], ["moves","Bill moves: introduced, new text, amendments, fiscal notes, status"],
+  ["aigpi","AIGPI confirms Tribal interests"]];
+const DEFAULT_PREFS = {watchlist:true, members:["*"], flagged:false, kinds:ALERT_KINDS.map(k=>k[0])};
+const ALERT_DAYS = 14;
+async function loadAlertPrefs(){
+  state.alertPrefs = {...DEFAULT_PREFS};
+  if (!state.sb || !state.role) return;
+  const {data} = await state.sb.from("alert_prefs").select("*").eq("user_id", state.user.id);
+  state.alertPrefsSaved = !!(data && data[0]);
+  if (state.alertPrefsSaved) state.alertPrefs = {...DEFAULT_PREFS, ...data[0]};
+}
+// Changes in the last two weeks that match this person's alert settings, newest first.
+function recentAlerts(){
+  if (!state.feed || !state.role) return [];
+  const p = state.alertPrefs || DEFAULT_PREFS, kinds = new Set(p.kinds||[]), members = new Set(p.members||[]);
+  const since = new Date(Date.now() - ALERT_DAYS*864e5).toISOString();
+  const out = [];
+  for (const i of state.feed.items) {
+    const evs = (i.events||[]).filter(e => e.ts >= since && kinds.has(ALERT_GROUPS[e.kind]));
+    if (!evs.length) continue;
+    const inScope = (p.watchlist && watched(i)) || (members.size && memberRoles(i).some(r => members.has("*") || members.has(r.member)))
+                    || (p.flagged && (i.tribal==="likely" || i.tribal==="possible"));
+    if (inScope) out.push({i, evs, ts: evs.map(e=>e.ts).sort().pop()});
+  }
+  return out.sort((a,b) => b.ts.localeCompare(a.ts));
+}
+function newAlertCount(){
+  const seen = store.get("bw-alerts-seen") || "";
+  return recentAlerts().filter(a => a.ts > seen).length;
+}
+function markAlertsSeen(){ store.set("bw-alerts-seen-prev", store.get("bw-alerts-seen") || ""); store.set("bw-alerts-seen", new Date().toISOString()); }
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function currentPush(){
+  if (!pushSupported()) return null;
+  try { const reg = await navigator.serviceWorker.getRegistration(); return reg ? await reg.pushManager.getSubscription() : null; }
+  catch(e) { return null; }
+}
+async function renderAlerts(msg, isErr){
+  if (msg) announce(msg);
+  const box = document.getElementById("alerts-panel");
+  if (!state.alertsOpen || !state.role) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const p = state.alertPrefs || DEFAULT_PREFS;
+  const sub = await currentPush();
+  let device;
+  if (!CFG.vapidPublicKey) device = `<p class="hist">Notifications aren't set up for Bill Watch yet. You can still check the list below.</p>`;
+  else if (isIOS() && !standalone()) device = `<p>To get notifications on an iPhone or iPad, first add Bill Watch to your Home Screen:
+      tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>. Open Bill Watch from the new icon, sign in, and come back here.</p>`;
+  else if (!pushSupported()) device = `<p class="hist">This browser can't show notifications. Try Chrome, Edge, Firefox, or Safari, or check the list below.</p>`;
+  else if (Notification.permission==="denied") device = `<p>Notifications are blocked for Bill Watch in this browser. Allow them in your browser's site settings, then come back here.</p>`;
+  else if (sub) device = `<p><strong>Notifications are on for this device.</strong></p><p><button type="button" class="btn" id="push-off">Turn off on this device</button></p>`;
+  else device = `<p>Get a notification on this device when a bill you follow changes.</p><p><button type="button" class="btn primary" id="push-on">Turn on notifications</button></p>`;
+  const memberAll = (p.members||[]).includes("*");
+  const memberOpts = state.members.filter(m=>m.active).map(m => `<label class="opt"><input type="checkbox" name="member" value="${esc(m.name)}"
+      ${memberAll || (p.members||[]).includes(m.name) ? "checked" : ""}> ${esc(m.name)}</label>`).join("");
+  const box2 = (name, label, on) => `<label class="opt"><input type="checkbox" name="${name}" ${on?"checked":""}> ${label}</label>`;
+  const list = recentAlerts();
+  const seen = store.get("bw-alerts-seen-prev") || "";
+  box.innerHTML = `<h2 id="alerts-h">Alerts</h2>
+    <div class="alert-device">${device}</div>
+    <details class="alert-choices" ${state.alertPrefsSaved===false?"open":""}><summary>Choose what you hear about</summary>
+    <form id="alert-prefs">
+      <fieldset><legend>Which bills</legend>
+        ${box2("watchlist","Bills on the MAIC watchlist", p.watchlist)}
+        ${box2("flagged","Every bill flagged for Tribal interests", p.flagged)}
+        <p class="hist">Bills these MAIC members sponsor or requested:</p>
+        <div class="member-checks">${memberOpts || `<span class="hist">No MAIC members are listed yet.</span>`}</div>
+      </fieldset>
+      <fieldset><legend>Which changes</legend>
+        ${ALERT_KINDS.map(([k,l]) => box2("kind-"+k, l, (p.kinds||[]).includes(k))).join("")}
+      </fieldset>
+      <p><button type="submit" class="btn primary">Save alert choices</button></p>
+    </form>
+    </details>
+    <h3>Recent changes for you</h3>
+    ${list.length ? `<ul class="alert-list">${list.slice(0,40).map(a => `<li>
+        <button type="button" class="link" data-alert-bill="${esc(a.i.bill||a.i.lc)}">${esc(a.i.bill||a.i.lc)}: ${esc(a.i.title||"")}</button>
+        ${a.ts > seen ? `<span class="new">New</span>` : ""}
+        <span class="hist">${esc(a.evs.map(e=>e.detail).join("; "))} · ${esc(when(a.ts))}</span></li>`).join("")}</ul>`
+      : `<p class="hist">No changes in the last ${ALERT_DAYS} days match your choices.</p>`}`;
+}
+async function saveAlertPrefs(f){
+  const chosen = [...f.querySelectorAll('input[name="member"]:checked')].map(x=>x.value);
+  const all = state.members.filter(m=>m.active).length;
+  const prefs = {user_id: state.user.id, watchlist: f.watchlist.checked, flagged: f.flagged.checked,
+    members: chosen.length && chosen.length===all ? ["*"] : chosen,
+    kinds: ALERT_KINDS.map(k=>k[0]).filter(k => f["kind-"+k].checked), updated_at: new Date().toISOString()};
+  const {error} = await state.sb.from("alert_prefs").upsert(prefs, {onConflict: "user_id"});
+  if (!error) { state.alertPrefs = {...DEFAULT_PREFS, ...prefs}; state.alertPrefsSaved = true; }
+  renderAlerts(error ? "Not saved: " + error.message : "Alert choices saved.", !!error);
+  renderAccount();
+}
+function keyBytes(b64){ const s = atob((b64 + "===".slice((b64.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/"));
+  return Uint8Array.from(s, c => c.charCodeAt(0)); }
+async function turnOnPush(){
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { renderAlerts("Notifications weren't allowed. You can still check the list here."); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(CFG.vapidPublicKey)});
+    const j = sub.toJSON();
+    const {error} = await state.sb.rpc("register_push", {p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth});
+    if (error) { await sub.unsubscribe(); renderAlerts("Couldn't turn on notifications: " + error.message, true); return; }
+    renderAlerts("Notifications are on for this device.");
+  } catch(e) { renderAlerts("Couldn't turn on notifications on this device.", true); }
+}
+async function turnOffPush(){
+  const sub = await currentPush();
+  if (sub) { await state.sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+  renderAlerts("Notifications are off for this device.");
 }
 
 /* ---------- export (signed-in only): print or spreadsheet of the current tab ---------- */
@@ -992,12 +1126,25 @@ async function addMaicNote(form){
 /* ---------- events ---------- */
 document.addEventListener("click", async e => {
   const v = e.target.closest("[data-view]"); if (v) { state.view = v.dataset.view; state.preSearchView = null; state.shown = 60; render(); return; }
-  if (e.target.id==="signout") { await state.sb.auth.signOut(); state.mode = null; state.acctOpen = false; checkUser(); return; }
+  if (e.target.id==="signout") {
+    const sub = await currentPush();
+    if (sub) { await state.sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+    state.alertsOpen = false; await state.sb.auth.signOut(); state.mode = null; state.acctOpen = false; checkUser(); return; }
   if (e.target.id==="set-pw") { state.mode = "newpw"; renderAccount(); return; }
   if (e.target.id==="cancel-pw") { state.mode = null; renderAccount(); return; }
   const go = {"to-signin":null, "to-create":"create", "to-forgot":"forgot"};
   if (e.target.id in go) { state.mode = go[e.target.id]; renderAccount(); return; }
   if (e.target.id==="withdraw") { await state.sb.from("access_requests").delete().eq("user_id", state.user.id); checkUser(); return; }
+  if (e.target.id==="alerts-btn") { state.alertsOpen = !state.alertsOpen; state.acctOpen = false;
+    if (state.alertsOpen) { renderAlerts(); markAlertsSeen(); document.getElementById("alerts-panel").scrollIntoView({block:"start"}); }
+    else renderAlerts();
+    renderAccount(); return; }
+  if (e.target.id==="push-on") { turnOnPush(); return; }
+  if (e.target.id==="push-off") { turnOffPush(); return; }
+  const ab = e.target.closest("[data-alert-bill]");
+  if (ab) { state.q = ab.dataset.alertBill; document.getElementById("q").value = state.q; state.view = "all";
+            state.alertsOpen = false; renderAlerts(); renderAccount(); render();
+            document.getElementById("main").scrollIntoView({block:"start"}); return; }
   if (e.target.id==="people-btn") { state.peopleOpen = !state.peopleOpen; state.acctOpen = false; renderAccount(); renderPeople();
     if (state.peopleOpen) document.getElementById("people").scrollIntoView({block:"start"}); return; }
   const ap = e.target.closest("[data-approve]");
@@ -1059,6 +1206,7 @@ document.addEventListener("submit", async e => {
   } else if (f.id==="request") { stop();
     const {error} = await state.sb.from("access_requests").insert({name: f.name.value.trim(), requested_role: f.role.value});
     if (error) renderAccount("Request not sent: " + error.message, true); else checkUser();
+  } else if (f.id==="alert-prefs") { stop(); saveAlertPrefs(f);
   } else if (f.id==="add-member") { stop();
     const name = f.name.value.trim().replace(/\s+/g," ");
     const {error} = await state.sb.from("maic_members").insert({name, match_names: f.match.value.trim() || null});
@@ -1109,6 +1257,9 @@ if (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) {
   renderAccount();
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+// Links from notifications: ?q=HB7 opens that bill's search; ?alerts=1 opens the Alerts list.
+{ const q = new URLSearchParams(location.search).get("q");
+  if (q) { state.q = q.slice(0, 60); document.getElementById("q").value = state.q; state.view = "all"; } }
 Promise.all([load(), loadMembers()]).then(() => { render(); if (state.sb) checkUser(); });
 </script>
 </body>
