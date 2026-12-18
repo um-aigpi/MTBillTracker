@@ -37,6 +37,18 @@ body{margin:0;background:var(--paper);color:var(--ink);
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
 a{color:var(--river)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#confirm{border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);padding:1rem 1.2rem;width:min(26rem,calc(100vw - 2rem));box-sizing:border-box}
+.toast{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;
+  width:max-content;max-width:calc(100vw - 2rem);box-sizing:border-box;background:var(--ink);color:var(--paper);border-radius:10px;padding:.5rem .6rem .5rem 1rem;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.toast .btn{background:var(--paper);color:var(--ink);border-color:var(--paper);min-height:40px}
+.toast-x{background:none;border:0;color:var(--paper);font-size:1.4rem;line-height:1;min-width:40px;min-height:40px;cursor:pointer}
+@media print{.toast{display:none!important}}
+#confirm::backdrop{background:rgba(0,0,0,.45)}
+#confirm h2{margin:0 0 .5rem;font-size:1.15rem}
+#confirm h2::after{display:none}
+.confirm-btns{display:flex;justify-content:flex-end;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+.btn.danger{background:#9b1c1c;border-color:#9b1c1c;color:#fff}
+@media (prefers-color-scheme:dark){.btn.danger{background:#f0a3a3;border-color:#f0a3a3;color:#1b1316}}
 .fld-inline{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-weight:600}
 .exports .hist{flex:1 1 14rem}
 .members-admin input[type=text]{font:inherit;padding:.4rem .6rem;min-height:44px;border:1px solid var(--muted);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
@@ -296,7 +308,18 @@ footer p{margin:0;flex:1 1 16rem}
     <p>Bill Watch is a project of the <a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">American Indian Governance and Policy Institute</a>, University of Montana. Screening results are automated leads; AIGPI-reviewed items are marked. <a href="faq.html">FAQ and glossary</a> · <a href="participate.html">Watch and take part</a> · <a href="faq.html#respect">Using Bill Watch with respect</a> · <a href="faq.html#accessibility">Accessibility</a>.</p>
   </footer>
 </div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <section id="print-area" aria-hidden="true"></section>
+<dialog id="confirm" aria-labelledby="confirm-h" aria-describedby="confirm-msg">
+  <form method="dialog">
+    <h2 id="confirm-h">Are you sure?</h2>
+    <p id="confirm-msg"></p>
+    <div class="confirm-btns">
+      <button type="submit" value="cancel" class="btn" id="confirm-cancel">Cancel</button>
+      <button type="submit" value="ok" class="btn danger" id="confirm-ok">Remove</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -715,6 +738,10 @@ function announce(text){ const a = document.getElementById("announce"); a.textCo
 /* ---------- sign-in: email and password; an admin approves access ---------- */
 const ASKABLE = {maic:"MAIC member", advocate:"Advocate (view only)", reviewer:"AIGPI reviewer"};
 const ASK_FIRST = Object.keys(ASKABLE)[0];
+const LOSES = {admin:"They'll no longer be able to manage people or the MAIC member list.",
+  reviewer:"They'll no longer be able to review bills or write AIGPI internal notes.",
+  maic:"They'll no longer be able to write MAIC notes, see private MAIC notes, or change the watchlist.",
+  advocate:""};
 function renderAccount(msg, isErr){
   const outer = document.getElementById("account");
   if (!state.sb) { outer.innerHTML = ""; return; }
@@ -836,8 +863,8 @@ async function renderPeople(msg, isErr){
     <h3>People with access</h3>
     ${pp.error?`<p class="err">Couldn't load people: ${esc(pp.error.message)}</p>`:`<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th><span class="sr">Remove</span></th></tr></thead><tbody>
       ${(pp.data||[]).map(p=>`<tr><td>${esc(p.name||"")}${p.user_id?"":` <span class="hist">(not signed in yet)</span>`}</td><td>${esc(p.email)}</td>
-        <td>${roleSel(`data-role-for="${esc(p.email)}" aria-label="Role for ${esc(p.email)}"`, p.role, mine(p))}</td>
-        <td>${mine(p)?`<span class="hist">You</span>`:`<button type="button" class="link" data-remove-person="${esc(p.email)}">Remove</button>`}</td></tr>`).join("")}
+        <td>${roleSel(`data-role-for="${esc(p.email)}" data-current="${esc(p.role)}" aria-label="Role for ${esc(p.email)}"`, p.role, mine(p))}</td>
+        <td>${mine(p)?`<span class="hist">You</span>`:`<button type="button" class="link" data-remove-person="${esc(p.email)}" data-role="${esc(p.role)}">Remove</button>`}</td></tr>`).join("")}
     </tbody></table>`}
     ${membersAdmin()}`;
   renderAccount();
@@ -847,6 +874,22 @@ async function renderPeople(msg, isErr){
     const dl = document.getElementById("legislator-names");
     if (dl) dl.innerHTML = state.legislators.map(n=>`<option value="${esc(n)}">`).join("");
   }
+}
+
+/* Ask before anything that removes someone or something. Cancel is the default (it has focus first),
+   and Escape or clicking Cancel leaves everything as it was. */
+function confirmAction(title, message, okLabel){
+  const d = document.getElementById("confirm");
+  if (!d || typeof d.showModal !== "function") return Promise.resolve(window.confirm(message));
+  document.getElementById("confirm-h").textContent = title;
+  document.getElementById("confirm-msg").textContent = message;
+  document.getElementById("confirm-ok").textContent = okLabel;
+  d.returnValue = "cancel";
+  return new Promise(resolve => {
+    d.addEventListener("close", () => resolve(d.returnValue === "ok"), {once: true});
+    d.showModal();
+    document.getElementById("confirm-cancel").focus();
+  });
 }
 
 /* ---------- app alerts ----------
@@ -1117,14 +1160,30 @@ function refreshMaicBits(key){
   const ul = d.querySelector(".maic-notes"); if (ul) ul.innerHTML = maicNotesList(item);
   renderViews();
 }
-async function toggleWatch(key){
+async function toggleWatch(key, fromUndo){
   const item = state.feed.items.find(i=>i.key===key);
-  const r = watched(item) ? await state.sb.from("maic_watch").delete().eq("item_key", key)
-                          : await state.sb.from("maic_watch").insert({item_key:key, bill_label:item.id||item.lc});
-  if (r.error) { alert("Watchlist not changed: " + r.error.message); return; }
-  if (watched(item)) delete state.watch[key]; else state.watch[key] = {item_key:key};
+  const removing = watched(item), label = item.bill || item.lc;
+  const r = removing ? await state.sb.from("maic_watch").delete().eq("item_key", key)
+                     : await state.sb.from("maic_watch").insert({item_key:key, bill_label:item.id||item.lc});
+  if (r.error) { toast("Watchlist not changed: " + r.error.message); return; }
+  if (removing) delete state.watch[key]; else state.watch[key] = {item_key:key};
   refreshMaicBits(key);
+  // The watchlist is shared by all MAIC members, so make a slip easy to fix.
+  if (removing && !fromUndo) toast(`Removed ${label} from the MAIC watchlist.`, "Undo", () => toggleWatch(key, true));
+  else if (fromUndo) toast(`${label} is back on the MAIC watchlist.`);
 }
+// A short message at the bottom of the screen, with an optional action such as Undo.
+let toastTimer;
+function toast(text, actionLabel, action){
+  const t = document.getElementById("toast");
+  t.innerHTML = `<span>${esc(text)}</span>${actionLabel ? `<button type="button" class="btn" id="toast-act">${esc(actionLabel)}</button>` : ""}
+    <button type="button" class="toast-x" id="toast-x" aria-label="Dismiss">×</button>`;
+  t.hidden = false;
+  if (actionLabel) document.getElementById("toast-act").onclick = () => { hideToast(); action(); };
+  document.getElementById("toast-x").onclick = hideToast;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 15000);
+}
+function hideToast(){ const t = document.getElementById("toast"); t.hidden = true; t.innerHTML = ""; }
 async function reloadMaicNotes(key){
   const {data} = await state.sb.from("maic_notes").select("*").eq("item_key", key).order("created_at");
   state.maicNotes[key] = data || [];
@@ -1169,19 +1228,24 @@ document.addEventListener("click", async e => {
             const r = await state.sb.rpc("approve_request", {req_user: ap.dataset.approve, new_role: role});
             renderPeople(r.error ? "Not approved: " + r.error.message : `${ap.dataset.email} now has ${ROLES[role]} access.`, !!r.error); return; }
   const dc = e.target.closest("[data-decline]");
-  if (dc) { const r = await state.sb.from("access_requests").delete().eq("user_id", dc.dataset.decline);
+  if (dc) { if (!await confirmAction("Decline this request?", `${dc.dataset.email} won't get access. They can ask again later.`, "Decline request")) return;
+            const r = await state.sb.from("access_requests").delete().eq("user_id", dc.dataset.decline);
             renderPeople(r.error ? "Not declined: " + r.error.message : `Declined ${dc.dataset.email}.`, !!r.error); return; }
   const w = e.target.closest("[data-watch]"); if (w) { toggleWatch(w.dataset.watch); return; }
   const dn = e.target.closest("[data-del-note]");
-  if (dn) { const r = await state.sb.from("maic_notes").delete().eq("id", dn.dataset.delNote);
+  if (dn) { if (!await confirmAction("Delete this note?", "The note will be deleted for everyone. This can't be undone.", "Delete note")) return;
+            const r = await state.sb.from("maic_notes").delete().eq("id", dn.dataset.delNote);
             if (!r.error) reloadMaicNotes(dn.dataset.key); return; }
   if (e.target.id==="export-csv") { document.getElementById("exports").open = false; exportCSV(); return; }
   if (e.target.id==="export-print") { document.getElementById("exports").open = false; exportPrint(); return; }
   const rm = e.target.closest("[data-remove-member]");
-  if (rm) { const r = await state.sb.from("maic_members").delete().eq("id", rm.dataset.removeMember);
+  if (rm) { if (!await confirmAction("Remove this MAIC member?", `${rm.dataset.name} will be taken off the MAIC member list, and their bills will no longer appear in the MAIC tab. To keep them on the list but hide their bills, untick Included instead.`, "Remove member")) return;
+            const r = await state.sb.from("maic_members").delete().eq("id", rm.dataset.removeMember);
             afterMemberChange(r.error ? "Not removed: " + r.error.message : `Removed ${rm.dataset.name} from the MAIC member list.`, !!r.error); return; }
   const rp = e.target.closest("[data-remove-person]");
-  if (rp) { const r = await state.sb.from("people").delete().eq("email", rp.dataset.removePerson);
+  if (rp) { const who = rp.dataset.removePerson, role = rp.dataset.role ? ` (${ROLES[rp.dataset.role] || rp.dataset.role})` : "";
+            if (!await confirmAction("Remove this person?", `${who}${role} will lose access to Bill Watch right away, and their alerts will stop. Their notes stay. To give access back, they'll need to ask again and be approved.`, "Remove person")) return;
+            const r = await state.sb.from("people").delete().eq("email", who);
             renderPeople(r.error ? "Not removed: " + r.error.message : `Removed ${rp.dataset.removePerson}.`, !!r.error); }
 });
 document.addEventListener("change", async e => {
@@ -1196,7 +1260,17 @@ document.addEventListener("change", async e => {
   if (mm) { const r = await state.sb.from("maic_members").update({match_names: mm.value.trim() || null}).eq("id", mm.dataset.memberMatch);
             afterMemberChange(r.error ? "Not saved: " + r.error.message : "Other spellings saved.", !!r.error); return; }
   const s = e.target.closest("[data-role-for]");
-  if (s && s.dataset.roleFor) { const r = await state.sb.from("people").update({role:s.value}).eq("email", s.dataset.roleFor);
+  if (s && s.dataset.roleFor) {
+    // Ask first when a change takes access away or makes someone an admin. Moving an advocate up doesn't ask.
+    const from = s.dataset.current, to = s.value, who = s.dataset.roleFor;
+    if (from && from !== to && !(from === "advocate" && to !== "admin")) {
+      const msg = to === "admin"
+        ? `${who} will become an AIGPI admin. Admins can approve and remove people, change anyone's access, and edit the MAIC member list.`
+        : `${who} will change from ${ROLES[from]} to ${ROLES[to]}. ${LOSES[from] || ""}`.trim();
+      if (!await confirmAction(to === "admin" ? "Make this person an admin?" : "Change this person's access?", msg,
+                               to === "admin" ? "Make admin" : "Change access")) { s.value = from; return; }
+    }
+    const r = await state.sb.from("people").update({role:s.value}).eq("email", s.dataset.roleFor);
            renderPeople(r.error ? "Not changed: " + r.error.message : `${s.dataset.roleFor} is now ${ROLES[s.value]}.`, !!r.error); }
 });
 document.addEventListener("submit", async e => {
