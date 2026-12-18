@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AIGPI Bill Watch</title>
+<meta name="description" content="Montana drafts and bills screened for Tribal interests and Tribal consultation, with AIGPI review.">
+<meta name="theme-color" content="#663040">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="brand/emblem-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AIGPI Bill Watch">
+<style>
+:root{
+  /* AIGPI palette, from the institute's logo: maroon, copper, stone, beadwork green */
+  --paper:#f6f2ee; --surface:#ffffff; --ink:#2a1a20; --muted:#5b4b50; --rule:#ddd3cc;
+  --river:#663040; --copper:#c08040; --copper-text:#875520; --stone:#d3ccc4;
+  --alert:#a12a1a; --caution:#7a5200; --ok:#2d6a3e; --watch:#5b4b50;
+  --ins:#e4f0e2; --del:#f7e2dd; --focus:#875520; --plaque:transparent; color-scheme:light;
+  --display:"Jost","Futura","Century Gothic","Avenir Next",system-ui,sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#1b1316; --surface:#261b20; --ink:#f3ebe6; --muted:#c7b8b2; --rule:#3d2c33;
+  --river:#e8aab9; --copper:#d9a066; --copper-text:#e3b07a; --stone:#4a3a3f;
+  --alert:#f3a08f; --caution:#e6b85c; --ok:#93d3a0; --watch:#c7b8b2;
+  --ins:#1f3322; --del:#40221f; --focus:#e3b07a; --plaque:#fbf8f5; color-scheme:dark;}}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+a{color:var(--river)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.fld-inline{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-weight:600}
+.exports .hist{flex:1 1 14rem}
+.members-admin input[type=text]{font:inherit;padding:.4rem .6rem;min-height:44px;border:1px solid var(--muted);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
+.alerts fieldset{border:1px solid var(--rule);border-radius:8px;margin:.75rem 0;padding:.5rem .8rem}
+.alerts label.opt{display:flex;gap:.5rem;align-items:flex-start;min-height:44px;color:var(--ink);font-size:.95rem;flex-direction:row}
+.alerts .member-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:0 1rem}
+.alert-list{list-style:none;padding:0;margin:.3rem 0}.alert-list li{padding:.45rem 0;border-top:1px solid var(--rule)}
+.alert-list .hist{display:block;font-size:.85rem}
+.alert-list button.link{text-align:left}
+.alert-choices{margin:.6rem 0 1rem}.alert-choices>summary::before{content:"";width:.45rem;height:.45rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:.6rem}.alert-choices[open]>summary::before{transform:rotate(45deg)}.alert-choices>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.alert-list .new{margin-left:.4rem;background:var(--river);color:var(--paper);border-radius:999px;padding:0 .45rem;font-size:.75rem}
+.members-admin label.opt{display:flex;gap:.5rem;align-items:center;min-height:44px}
+@media (max-width:540px){
+  .people .mtable tr{display:block;padding:.6rem 0}
+  .people .mtable td,.people .mtable td:nth-child(n){display:block;grid-column:auto;grid-row:auto;order:0;color:inherit;padding:.15rem 0}
+  .people .mtable td[data-label]::before{content:attr(data-label);display:block;font-size:.82rem;color:var(--muted)}
+  .people .mtable td:first-child{font-weight:600}.people .mtable td:first-child::before{display:none}}
+.members-admin form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end}
+.members-admin form label{display:grid;gap:.15rem;font-size:.9rem}
+#print-area{display:none}
+@media print{
+  body.printing .wrap{display:none!important}
+  body.printing #print-area{display:block;color:#000;background:#fff;font-size:11pt}
+  #print-area h1{font-size:16pt;margin:0 0 .2rem} #print-area h2{font-size:12.5pt;margin:1rem 0 .2rem;break-after:avoid}
+  #print-area .pb{break-inside:avoid;border-top:1px solid #999;padding-top:.3rem}
+  #print-area dl{display:grid;grid-template-columns:9rem 1fr;gap:.1rem .6rem;margin:.2rem 0}
+  #print-area dt{font-weight:700} #print-area dd{margin:0}
+  #print-area .warn{border:2px solid #000;padding:.3rem .5rem;font-weight:700}
+  #print-area a{color:#000}
+}
+::placeholder{color:var(--muted);opacity:1}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:1.15rem;height:1.15rem;margin:.2rem .1rem 0 0;
+  border:2px solid var(--muted);border-radius:4px;background:var(--surface);display:inline-grid;place-content:center;vertical-align:-.2em}
+input[type=checkbox]::before{content:"";width:.6rem;height:.35rem;border:solid var(--paper);border-width:0 0 3px 3px;transform:rotate(-45deg) scale(0);margin-top:-.15rem}
+input[type=checkbox]:checked{background:var(--river);border-color:var(--river)}
+input[type=checkbox]:checked::before{transform:rotate(-45deg) scale(1)}
+@media (forced-colors:active){input[type=checkbox]{appearance:auto;-webkit-appearance:auto}}
+input[type=radio]{appearance:none;-webkit-appearance:none;flex:none;width:1.15rem;height:1.15rem;margin:.2rem .1rem 0 0;
+  border:2px solid var(--muted);border-radius:50%;background:var(--surface);display:inline-grid;place-content:center;vertical-align:-.2em}
+input[type=radio]::before{content:"";width:.55rem;height:.55rem;border-radius:50%;transform:scale(0);background:var(--river)}
+input[type=radio]:checked{border-color:var(--river)}
+input[type=radio]:checked::before{transform:scale(1)}
+@media (forced-colors:active){input[type=radio]{appearance:auto;-webkit-appearance:auto}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--surface);padding:.5rem;z-index:20}
+.wrap{max-width:48rem;margin:0 auto;padding:0 1rem 3rem}
+[hidden]{display:none!important}
+header{padding:1rem 0 .9rem}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+a.logo{display:block;flex:0 1 15rem;min-width:9rem;background:var(--plaque);border-radius:6px;padding:0}
+@media (prefers-color-scheme:dark){a.logo{padding:.4rem .6rem}}
+a.logo img{display:block;width:100%;height:auto}
+h1{font-family:var(--display);font-weight:600;text-transform:uppercase;letter-spacing:.12em;
+  font-size:1.5rem;line-height:1.1;margin:.9rem 0 0;color:var(--river);display:flex;align-items:center;gap:.75rem}
+h1::after{content:"";flex:1;height:5px;background:var(--copper);border-radius:1px;min-width:2rem}
+.band{height:6px;border:0;margin:0;background:
+  linear-gradient(90deg,var(--river) 0 18%,var(--copper) 18% 22%,var(--stone) 22% 78%,var(--copper) 78% 82%,var(--river) 82%)}
+.sub a.watchbtn{display:inline-flex;align-items:center;min-height:36px;margin:.15rem 0 0 .4rem;padding:.2rem .75rem;border-radius:999px;background:var(--copper);color:#1b1316;font-weight:600;text-decoration:none}
+.sub{margin:.35rem 0 0;color:var(--muted);font-size:.92rem}
+.account{font-size:.88rem;color:var(--muted);text-align:right;position:relative;flex:none}
+.acct>summary,.menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem}
+.acct>summary::-webkit-details-marker,.menu>summary::-webkit-details-marker{display:none}
+.acct>summary::after,.menu>summary::after{content:"";width:.45rem;height:.45rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-.2rem 0 0 .15rem}
+.acct[open]>summary::after,.menu[open]>summary::after{transform:rotate(-135deg);margin-top:.2rem}
+.acct>summary{min-height:44px;box-sizing:border-box;padding:.3rem .85rem;border:1px solid var(--river);border-radius:999px;color:var(--river);font-weight:600;background:var(--surface)}
+.acct .badge{background:var(--river);color:var(--paper);border-radius:999px;padding:0 .45rem;font-size:.78rem}
+.acct-panel,.menu-panel{box-sizing:border-box;position:absolute;right:0;top:calc(100% + .35rem);z-index:10;width:min(22rem,calc(100vw - 2rem));text-align:left;
+  background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:.6rem .8rem;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.acct-panel form{justify-content:flex-start}
+.menu{position:relative}
+.menu-item{display:block;width:100%;text-align:left;font:inherit;background:none;border:0;border-radius:6px;padding:.6rem .5rem;min-height:44px;color:var(--ink);cursor:pointer}
+.menu-item:hover{background:var(--rule)}
+.menu-panel .hist{font-size:.82rem;margin:.3rem .5rem 0}
+.metarow{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:.5rem 0 .75rem}
+.metarow .status{margin:0}
+.menu>summary.btn{display:inline-flex;height:44px;min-height:0;box-sizing:border-box;padding:0 .95rem;border-radius:999px}
+.menu .menu-panel{left:0;right:auto}
+@media (min-width:600px){.menu .menu-panel{left:auto;right:0}}
+.searchrow{flex-wrap:nowrap}
+.filters{display:flex;flex-wrap:wrap;gap:.6rem 1rem;padding:.6rem .75rem;border:1px solid var(--rule);border-radius:8px;background:var(--surface)}
+.filters label{display:grid;gap:.15rem;font-size:.85rem;color:var(--muted);min-width:0;max-width:100%;flex:1 1 12rem}
+.filters select{width:100%}
+#filters-count:not(:empty){margin-left:.35rem;background:var(--river);color:var(--paper);border-radius:999px;padding:0 .45rem;font-size:.78rem}
+.tabgroups{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem}
+.tg{display:grid;gap:.25rem;min-width:0}
+.tg-l{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.seg button .n{display:inline-block;margin-left:.35rem;padding:0 .4rem;border-radius:999px;background:var(--rule);color:var(--ink);font-size:.8rem}
+.seg button[aria-pressed="true"] .n{background:var(--paper);color:var(--river)}
+.account p{margin:.3rem 0}
+.account select{font:inherit;padding:.4rem .6rem;min-height:44px;border:1px solid var(--muted);border-radius:6px;background:var(--surface);color:var(--ink)}
+.account form{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;margin-top:.3rem}
+.account label.fld{display:grid;gap:.1rem;text-align:left;font-size:.82rem;color:var(--muted)}
+.account input{font:inherit;padding:.4rem .6rem;min-height:44px;border:1px solid var(--muted);border-radius:6px;background:var(--surface);color:var(--ink)}
+button.link{font:inherit;background:none;border:0;color:var(--river);text-decoration:underline;cursor:pointer;min-height:44px;padding:0 .2rem}
+.btn{font:inherit;font-size:.9rem;min-height:44px;padding:.45rem .9rem;border:1px solid var(--river);
+  color:var(--river);background:transparent;border-radius:6px;cursor:pointer}
+.btn.primary{background:var(--river);color:var(--paper)}
+.controls{margin:1rem 0 .25rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem}
+.row>label{min-width:0;max-width:100%}
+select{max-width:100%}
+.row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.seg{display:flex;flex-wrap:wrap;gap:.4rem}
+.seg button{font:inherit;font-size:.9rem;background:var(--surface);color:var(--ink);border:1px solid var(--muted);
+  border-radius:999px;padding:.35rem .8rem;min-height:44px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--river);border-color:var(--river);color:var(--paper)}
+select,.search input{font:inherit;padding:.5rem .6rem;min-height:44px;border:1px solid var(--muted);
+  border-radius:6px;background:var(--surface);color:var(--ink)}
+.search{flex:1 1 12rem}.search input{width:100%}
+.view-note{color:var(--muted);font-size:.85rem;margin:.1rem 0 0}
+.status{color:var(--muted);font-size:.9rem;margin:.6rem 0 1rem}
+h2{font-family:var(--display);font-weight:600;font-size:1.05rem;margin:1.25rem 0 .4rem}
+.hearings{border:2px solid var(--alert);border-radius:6px;padding:.25rem .9rem .75rem;background:var(--surface)}
+.hearings h2{margin-top:.6rem;color:var(--alert)}
+.hearings ul{margin:0;padding-left:1.1rem}
+ol.items{list-style:none;margin:0;padding:0}
+.item{border-bottom:1px solid var(--rule)}
+.item details>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:2.4rem 1fr;
+  gap:.6rem;padding:.9rem 0;min-height:44px}
+.item details>summary::-webkit-details-marker{display:none}
+/* Tribal-interest weight: three bars, filled by level. Always paired with a text label. */
+.weight{display:flex;flex-direction:column;gap:3px;padding-top:.35rem}
+.weight i{display:block;height:5px;border:1.5px solid currentColor;border-radius:1px}
+.weight i.on{background:currentColor}
+.l-likely{color:var(--alert)}.l-possible{color:var(--caution)}.l-none{color:var(--watch)}
+.top{display:flex;gap:.35rem .7rem;flex-wrap:wrap;align-items:baseline;font-size:.85rem;color:var(--muted)}
+.idn{font-weight:700;color:var(--ink);font-size:.95rem}
+.lvl{font-weight:600}
+.flag{font-weight:600}
+.c-gap{color:var(--alert)}.c-ok{color:var(--ok)}.c-unk{color:var(--muted)}
+.rv{display:inline-block;border:1px solid currentColor;border-radius:4px;padding:0 .35rem;font-weight:600}
+.rv-confirmed{color:var(--river)}.rv-not{color:var(--muted)}.rv-un{color:var(--muted);border-style:dashed}.rv-stale{color:var(--caution)}
+.new{font-weight:700;color:var(--river)}
+.title{font-family:var(--display);font-weight:500;font-size:1.12rem;
+  line-height:1.35;margin:.15rem 0 .2rem;color:var(--ink)}
+.latest{font-size:.88rem;color:var(--muted)}
+.tags{font-size:.82rem;color:var(--muted);margin-top:.15rem}
+.body{padding:0 0 1.25rem 3rem;font-size:.93rem}
+.body h3{font-family:var(--display);font-weight:600;color:var(--river);font-size:.98rem;margin:1rem 0 .3rem}
+.body dl{display:grid;grid-template-columns:max-content 1fr;gap:.25rem .8rem;margin:0 0 .5rem}
+.body dt{color:var(--muted)}.body dd{margin:0}
+.body ul{margin:.2rem 0;padding-left:1.1rem}
+blockquote{margin:.4rem 0;padding:.1rem 0 .1rem .8rem;border-left:3px solid var(--rule)}
+blockquote .k{display:block;font-size:.8rem;color:var(--muted)}
+.change{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:.5rem .8rem;margin:.4rem 0}
+.change ins,.change del{display:block;text-decoration:none;padding:.25rem .5rem;margin:.3rem 0;border-radius:4px}
+.change ins{background:var(--ins)}.change del{background:var(--del)}
+.change summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--river)}
+.links{display:flex;gap:.25rem 1rem;flex-wrap:wrap;margin:.25rem 0}
+.links a{display:inline-block;min-height:44px;line-height:44px}
+.hist{color:var(--muted)}
+.review{border:1px solid var(--river);border-top:4px solid var(--copper);border-radius:6px;padding:.25rem .9rem .9rem;margin-top:1rem;background:var(--surface)}
+.review fieldset{border:0;padding:0;margin:.6rem 0}
+.review legend{font-weight:600;margin-bottom:.2rem}
+.review label.opt{display:flex;gap:.5rem;align-items:center;min-height:40px}
+.review label:not(.opt){display:block;margin:.6rem 0}
+.review textarea{display:block;margin-top:.25rem;box-sizing:border-box;max-width:100%;width:100%;font:inherit;padding:.5rem;border:1px solid var(--muted);border-radius:6px;background:var(--paper);color:var(--ink);min-height:4.5rem}
+.review .saved{color:var(--ok);font-weight:600;margin-left:.6rem}
+.review .err{color:var(--alert);font-weight:600;margin-left:.6rem}
+.notes li{margin:.3rem 0}
+.empty{padding:2rem 0;color:var(--muted)}
+.rv-maic{color:var(--copper-text)}
+.mb{display:contents}
+.maic{border:1px solid var(--copper);border-top:4px solid var(--river);border-radius:6px;padding:.25rem .9rem .9rem;margin-top:1rem;background:var(--surface)}
+.maic textarea{display:block;margin-top:.25rem;width:100%;max-width:100%;box-sizing:border-box;font:inherit;padding:.5rem;border:1px solid var(--muted);border-radius:6px;background:var(--paper);color:var(--ink);min-height:4rem}
+.maic label{display:block;margin:.5rem 0}.maic label.opt{display:flex;gap:.5rem;align-items:center;min-height:40px;margin:0}
+.maic fieldset{border:0;padding:0;margin:.4rem 0}.maic legend{font-weight:600}
+.vis{display:inline-block;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:3px;padding:0 .3rem;margin-right:.35rem}
+.vis-public{background:var(--stone);color:var(--ink)}.vis-private{background:var(--river);color:var(--paper)}
+.people{border:1px solid var(--river);border-top:4px solid var(--copper);border-radius:6px;padding:.25rem 1rem 1rem;background:var(--surface);margin:1rem 0;overflow-x:auto}
+.people table{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:.6rem}
+.people th,.people td{text-align:left;padding:.4rem .3rem;border-bottom:1px solid var(--rule);vertical-align:middle}
+.people form.add{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end}
+.people input,.people select{font:inherit;padding:.4rem .6rem;min-height:44px;border:1px solid var(--muted);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
+.people label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:.2rem}
+.people label.opt{flex-direction:row;align-items:center;gap:.5rem;color:var(--ink);font-size:.9rem}
+.people input[type=checkbox]{min-height:0;padding:0;height:1.15rem;border:2px solid var(--muted)}
+.people input[type=checkbox]:checked{border-color:var(--river)}
+.who{font-weight:600;color:var(--ink)}
+@media (max-width:540px){.people thead{display:none}.people tr{display:grid;grid-template-columns:1fr auto;gap:.15rem .5rem;padding:.5rem 0;border-bottom:1px solid var(--rule)}
+  .people td{border:0;padding:0}.people td:nth-child(2){grid-column:1/-1;color:var(--muted);order:-1;grid-row:2}
+  .people td:nth-child(3){grid-column:1}.people td:nth-child(4){grid-column:2;grid-row:3;align-self:center}}
+.err{color:var(--alert);font-weight:600}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.88rem;color:var(--muted);
+  display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+footer img{width:34px;height:auto;flex:none}
+footer p{margin:0;flex:1 1 16rem}
+.more{display:block;margin:1rem auto}
+@media (max-width:540px){.body{padding-left:0}.account{text-align:left}.account form{justify-content:flex-start}}
+@media (prefers-reduced-motion:no-preference){.item details[open] .body{animation:open .18s ease-out}
+  @keyframes open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the bill list</a>
+<div class="wrap">
+  <header>
+    <div class="topbar">
+      <a class="logo" href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">
+        <img src="brand/aigpi-logo-600.png" srcset="brand/aigpi-logo-600.png 600w, brand/aigpi-logo.png 1200w"
+             sizes="(max-width: 420px) 58vw, 15rem" width="600" height="183"
+             alt="American Indian Governance and Policy Institute, University of Montana"></a>
+      <div class="account" id="account"></div>
+    </div>
+    <h1>Bill Watch</h1>
+    <p class="sub">Montana drafts and bills screened for Tribal interests and consultation.
+      <a href="faq.html">FAQ and glossary</a> <a class="watchbtn" href="participate.html">Watch hearings live</a></p>
+  </header>
+  <hr class="band" aria-hidden="true">
+
+  <main id="main" tabindex="-1">
+  <div class="controls" role="search" aria-label="Find bills">
+    <div class="row searchrow">
+      <label class="search"><span class="sr">Search by number, title, sponsor, or term</span>
+        <input id="q" type="search" placeholder="HB 101, LC0465, sponsor, place, topic" autocomplete="off"></label>
+      <button type="button" class="btn" id="filters-btn" aria-expanded="false" aria-controls="filters">Filters<span id="filters-count"></span></button>
+    </div>
+    <div class="filters" id="filters" hidden>
+      <label>Session <select id="session"></select></label>
+      <label>Topic <select id="tag"><option value="">All topics</option></select></label>
+    </div>
+    <div class="tabgroups" id="views"></div>
+    <div class="row" id="member-row" hidden>
+      <label class="fld-inline">MAIC member <select id="member"></select></label>
+    </div>
+    <p class="view-note" id="view-note"></p>
+  </div>
+  <section id="people" class="people" hidden aria-label="People"></section>
+  <section id="alerts-panel" class="people alerts" hidden aria-label="Alerts"></section>
+  <div class="metarow">
+    <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
+    <details class="menu" id="exports" hidden>
+      <summary class="btn">Export</summary>
+      <div class="menu-panel">
+        <button type="button" class="menu-item" id="export-print">Print or save as PDF</button>
+        <button type="button" class="menu-item" id="export-csv">Download spreadsheet (CSV)</button>
+        <p class="hist">Every bill in this tab, with your search and filters.</p>
+      </div>
+    </details>
+  </div>
+  <p class="sr" id="announce" role="status" aria-live="polite"></p>
+
+  <section id="hearings" class="hearings" hidden aria-labelledby="h-hear">
+    <h2 id="h-hear">Upcoming hearings</h2><ul id="hear-list"></ul>
+    <p><a href="participate.html">How to watch live or testify</a></p>
+  </section>
+
+  <h2 id="list-h" class="sr">Bills and drafts</h2>
+  <ol class="items" id="list" aria-labelledby="list-h" tabindex="-1"></ol>
+  <button type="button" class="btn more" id="more" hidden>Show more</button>
+  </main>
+  <footer>
+    <img src="brand/emblem-64.png" alt="" width="34" height="56">
+    <p>Bill Watch is a project of the <a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">American Indian Governance and Policy Institute</a>, University of Montana. Screening results are automated leads; AIGPI-reviewed items are marked. <a href="faq.html">FAQ and glossary</a> · <a href="participate.html">Watch and take part</a> · <a href="faq.html#accessibility">Accessibility</a>.</p>
+  </footer>
+</div>
+<section id="print-area" aria-hidden="true"></section>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const CFG = window.BILLWATCH || {};
+const LEVEL = {likely:["Tribal interests likely",3], possible:["Possible Tribal interests",2], none:["No Tribal signal",0]};
+const CONSULT = {
+  "absent": ["No consultation provision","c-gap"], "notice only": ["Notice to Tribes only, no consultation","c-gap"],
+  "present": ["Has a consultation provision","c-ok"], "unknown": ["No text yet","c-unk"]};
+const ROLES = {admin:"AIGPI admin", reviewer:"AIGPI reviewer", maic:"MAIC member", advocate:"Advocate (view only)"};
+// Tabs are shown in three labeled groups.
+const TAB_GROUPS = [
+  {id:"watch",  label:"Watch for",  ids:["attention","tribal","tracking"]},
+  {id:"browse", label:"Browse",     ids:["maic","pathways","all"]},
+  {id:"aigpi",  label:"AIGPI only", ids:["queue"]},
+];
+const VIEWS = [
+  {id:"attention", label:"Needs attention", note:"Tribal interests likely or possible, and the text has no consultation provision or lost one by amendment.",
+   test:i => i.tribal!=="none" && (i.gap || (i.changes||[]).some(c=>c.consultation_removed)) && reviewOf(i).tribal_interest!=="not_implicated"},
+  {id:"tribal", label:"Tribal interests", note:"Everything screening flagged as likely or possible, reviewed or not.",
+   test:i => i.tribal!=="none"},
+  {id:"tracking", label:"AIGPI tracking", note:"Bills AIGPI reviewers have confirmed implicate Tribal interests.",
+   test:i => reviewOf(i).tribal_interest==="confirmed"},
+  {id:"maic", label:"MAIC", note:"Bills MAIC members sponsor or requested, bills in MAIC priority areas, and the MAIC watchlist (seen by signed-in MAIC members and AIGPI). Pick a member to see just their bills.",
+   test:i => memberRoles(i).length || (i.maic_tags||[]).length || watched(i)},
+  {id:"queue", label:"Review queue", reviewer:true, note:"Flagged items not yet reviewed, plus reviewed items amended since review.",
+   test:i => i.tribal!=="none" && (!reviewOf(i).tribal_interest || reviewOf(i).tribal_interest==="unreviewed" || stale(i))},
+  {id:"pathways", label:"Pathways", note:"Every draft and bill in an AIGPI Pathways area, Tribal signal or not.",
+   test:i => (i.tags||[]).length},
+  {id:"all", label:"All bills", note:"Every draft request and bill in this session.",
+   test:i => true},
+];
+const state = {sessions:[], session:null, feed:null, view:"attention", tag:"", q:"", shown:60,
+               reviews:{}, sb:null, user:null, role:null, roleError:null, reviewer:false, maic:false,
+               watch:{}, maicNotes:{}, pendingEmail:null, pendingName:"", peopleOpen:false, mode:null,
+               myRequest:null, requestCount:0, members:[], membersLoaded:false, member:"", legislators:null};
+const safeUrl = u => /^https:\/\//i.test(String(u||"")) ? u : "#";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const when = ts => { if(!ts) return ""; const d = new Date(ts);
+  return isNaN(d) ? ts : d.toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); };
+const store = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const reviewOf = i => state.reviews[i.key] || i.review || {};
+const stale = i => { const r = reviewOf(i); return r.tribal_interest && r.tribal_interest!=="unreviewed" && r.reviewed_version && i.version && r.reviewed_version!==i.version; };
+const watched = i => !!state.watch[i.key];
+
+/* MAIC members come from the list admins keep on the People page (not from the code).
+   A member matches a bill when every word of their name (or another spelling) appears in the name
+   of one sponsor or requester. Hyphenated names stay whole, so "Crowe" never matches "Seekins-Crowe". */
+const nameWords = t => String(t||"").toLowerCase().replace(/\u2019/g,"'").split(/[\s,().]+/).filter(Boolean);
+let memberCache = new Map();
+function memberRoles(i){
+  if (!state.membersLoaded) return i.maic_members || [];
+  let out = memberCache.get(i.key);
+  if (out) return out;
+  out = [];
+  for (const m of state.members) {
+    if (!m.active) continue;
+    for (const [role, field] of [["sponsor", i.sponsor], ["requester", i.requester], ["by request of", i.by_request_of]]) {
+      const hit = String(field||"").split(";").some(person => {
+        const w = new Set(nameWords(person));
+        return w.size && m._toks.some(t => t.every(x => w.has(x)));
+      });
+      if (hit) out.push({member: m.name, role});
+    }
+  }
+  memberCache.set(i.key, out);
+  return out;
+}
+const memberFilter = i => !state.member || (state.member==="*" ? memberRoles(i).length > 0 : memberRoles(i).some(r=>r.member===state.member));
+
+/* Bill Explorer opens a tab named in the link: "Bill Text" for bills, "LC Text" for drafts. */
+function textTabUrl(link){
+  const u = safeUrl(link);
+  if (u==="#" || u.includes("?")) return u;
+  return u + (u.includes("/lc/bill/") ? "?open_tab=lctext" : "?open_tab=bill");
+}
+let lastVisit = null;
+
+/* ---------- rendering ---------- */
+function weight(level){
+  const n = (LEVEL[level]||LEVEL.none)[1];
+  return `<span class="weight l-${esc(level)}" aria-hidden="true">${[3,2,1].map(k=>`<i class="${k<=n?"on":""}"></i>`).join("")}</span>`;
+}
+function reviewBadge(i){
+  const r = reviewOf(i);
+  if (i.tribal==="none" && !r.tribal_interest) return "";
+  if (stale(i)) return `<span class="rv rv-stale">Amended since AIGPI review</span>`;
+  if (r.tribal_interest==="confirmed") return `<span class="rv rv-confirmed">AIGPI tracking</span>`;
+  if (r.tribal_interest==="not_implicated") return `<span class="rv rv-not">AIGPI: not implicated</span>`;
+  return `<span class="rv rv-un">Not yet reviewed</span>`;
+}
+function maicBadges(i){
+  return (memberRoles(i).length ? `<span class="rv rv-maic">MAIC member bill</span>` : "")
+       + (watched(i) ? `<span class="rv rv-maic">MAIC watchlist</span>` : "");
+}
+function changeHTML(c){
+  if (c.kind==="fiscal") {
+    const amt = [...(c.amounts_added||[]).map(a=>`+ ${a}`), ...(c.amounts_removed||[]).map(a=>`− ${a}`)];
+    return `<div class="change"><p><strong>${esc(c.from)} → ${esc(c.to)}</strong></p>
+      ${amt.length?`<p>Dollar figures changed: ${esc(amt.join(", "))}</p>`:"<p>No dollar figures changed.</p>"}
+      ${(c.added||[]).length||(c.removed||[]).length ? `<details><summary>Show changed lines</summary>
+        ${(c.removed||[]).map(s=>`<del><span class="sr">Removed: </span>${esc(s)}</del>`).join("")}
+        ${(c.added||[]).map(s=>`<ins><span class="sr">Added: </span>${esc(s)}</ins>`).join("")}</details>`:""}</div>`;
+  }
+  const facts = [];
+  if (c.consultation_change) facts.push(`<li><strong>Consultation: ${esc(c.consultation_change)}</strong></li>`);
+  if (c.tribal_change) facts.push(`<li>Tribal interests: ${esc(c.tribal_change)}</li>`);
+  facts.push(`<li>${c.n_added} passage(s) added, ${c.n_removed} removed</li>`);
+  if ((c.signals_added||[]).length) facts.push(`<li>New flags: ${esc(c.signals_added.join("; "))}</li>`);
+  if ((c.signals_removed||[]).length) facts.push(`<li>Flags no longer present: ${esc(c.signals_removed.join("; "))}</li>`);
+  if ((c.mca_added||[]).length) facts.push(`<li>Now cites MCA ${esc(c.mca_added.join(", "))}</li>`);
+  if ((c.mca_removed||[]).length) facts.push(`<li>No longer cites MCA ${esc(c.mca_removed.join(", "))}</li>`);
+  const diff = [...(c.removed||[]).map(s=>`<del><span class="sr">Removed: </span>${esc(s)}</del>`),
+                ...(c.added||[]).map(s=>`<ins><span class="sr">Added: </span>${esc(s)}</ins>`)].join("");
+  return `<div class="change"><p><strong>${esc(c.from)} → ${esc(c.to)}</strong></p><ul>${facts.join("")}</ul>
+    ${diff?`<details><summary>Show changed language</summary>${diff}</details>`:""}</div>`;
+}
+function reviewForm(i){
+  const r = reviewOf(i);
+  const radio = (name,val,label,cur) => `<label class="opt"><input type="radio" name="${name}" value="${val}" ${cur===val?"checked":""}> ${label}</label>`;
+  const ti = r.tribal_interest || "unreviewed", co = r.consultation || "";
+  return `<form class="review" data-key="${esc(i.key)}">
+    <h3>AIGPI review</h3>
+    <p class="hist">Reviewing ${esc(i.version || "the title only (no text yet)")}.${r.reviewer_email?` Last saved by ${esc(r.reviewer_email)} ${esc(when(r.updated_at))}.`:""}</p>
+    <fieldset><legend>Tribal interests</legend>
+      ${radio("ti-"+i.key,"unreviewed","Not yet reviewed",ti)}
+      ${radio("ti-"+i.key,"confirmed","Confirmed: Tribal interests implicated (adds the AIGPI tracking flag)",ti)}
+      ${radio("ti-"+i.key,"not_implicated","Not implicated",ti)}</fieldset>
+    <fieldset><legend>Consultation provision in the text</legend>
+      ${radio("co-"+i.key,"yes","Yes",co)}${radio("co-"+i.key,"partial","Partial or notice only",co)}${radio("co-"+i.key,"no","No",co)}</fieldset>
+    <label>Public note <span class="hist">(shown to everyone)</span><textarea name="public_note">${esc(r.public_note||"")}</textarea></label>
+    <label>Internal note <span class="hist">(AIGPI only; adds to the list below)</span><textarea name="internal_note"></textarea></label>
+    <p><button type="submit" class="btn primary">Save review</button><span class="msg" role="status" aria-live="polite"></span></p>
+    <h3>AIGPI internal notes</h3><ul class="notes"><li class="hist">Loading…</li></ul>
+  </form>`;
+}
+// Advocates see AIGPI's review and internal notes but can't change them.
+function reviewReadOnly(i){
+  const r = reviewOf(i);
+  const ti = {confirmed:"Confirmed: Tribal interests implicated", not_implicated:"Not implicated"}[r.tribal_interest] || "Not yet reviewed";
+  const co = {yes:"Yes", partial:"Partial or notice only", no:"No"}[r.consultation] || "Not recorded";
+  return `<div class="review readonly" data-key="${esc(i.key)}">
+    <h3>AIGPI review</h3>
+    <p>${esc(ti)}. Consultation provision: ${esc(co)}.${r.reviewer_email?` <span class="hist">Last saved by ${esc(r.reviewer_email)} ${esc(when(r.updated_at))}.</span>`:""}</p>
+    ${r.public_note?`<p>${esc(r.public_note)}</p>`:""}
+    <h3>AIGPI internal notes</h3><ul class="notes"><li class="hist">Loading…</li></ul>
+  </div>`;
+}
+function noteLi(n){
+  const mine = state.user && n.author_email && n.author_email.toLowerCase()===state.user.email.toLowerCase();
+  return `<li><span class="vis vis-${esc(n.visibility)}">${n.visibility==="private"?"MAIC + AIGPI":"Public"}</span>${esc(n.note)}
+    <span class="hist">(${esc(n.author_name||n.author_email||"MAIC member")}, ${esc(when(n.created_at))})</span>
+    ${mine && state.maic?`<button type="button" class="link" data-del-note="${esc(n.id)}" data-key="${esc(n.item_key)}">Delete</button>`:""}</li>`;
+}
+function maicNotesList(i){
+  const notes = state.maicNotes[i.key] || [];
+  return notes.length ? notes.map(noteLi).join("") : `<li class="hist">No MAIC notes yet.</li>`;
+}
+function maicArea(i){
+  const notes = state.maicNotes[i.key] || [];
+  const members = memberRoles(i).map(m=>`${m.member} (${m.role})`);
+  const info = [members.length?`<p><strong>MAIC members:</strong> ${esc(members.join(", "))}</p>`:"",
+                (i.maic_tags||[]).length?`<p><strong>MAIC priorities:</strong> ${esc(i.maic_tags.join(", "))}</p>`:""].join("");
+  if (state.maic) {
+    return `<div class="maic" data-key="${esc(i.key)}"><h3>MAIC</h3>${info}
+      <p><button type="button" class="btn" data-watch="${esc(i.key)}" aria-pressed="${watched(i)}">${watched(i)?"On the MAIC watchlist: remove":"Add to the MAIC watchlist"}</button></p>
+      <h3>MAIC notes</h3><ul class="notes maic-notes">${maicNotesList(i)}</ul>
+      <form class="maic-note" data-key="${esc(i.key)}">
+        <label>Add a note<textarea name="note" required></textarea></label>
+        <fieldset><legend>Who sees it</legend>
+          <label class="opt"><input type="radio" name="vis-${esc(i.key)}" value="private" checked> MAIC members and AIGPI only</label>
+          <label class="opt"><input type="radio" name="vis-${esc(i.key)}" value="public"> Everyone (public)</label></fieldset>
+        <p><button type="submit" class="btn primary">Add note</button><span class="msg" role="status" aria-live="polite"></span></p>
+      </form></div>`;
+  }
+  if (!notes.length && !info) return "";
+  return `<div class="maic"><h3>MAIC</h3>${info}${watched(i)?"<p>On the MAIC watchlist.</p>":""}
+    ${notes.length?`<h3>MAIC notes</h3><ul class="notes">${maicNotesList(i)}</ul>`:""}</div>`;
+}
+function reviewArea(i){
+  const maic = maicArea(i);
+  if (state.reviewer) return maic + reviewForm(i);
+  if (state.advocate) return maic + reviewReadOnly(i);
+  return maic;
+}
+function itemHTML(i){
+  const [lvl] = LEVEL[i.tribal] || LEVEL.none;
+  const [ctext, ccls] = CONSULT[i.consultation] || CONSULT.unknown;
+  const r = reviewOf(i);
+  const isNew = lastVisit && i.updated > lastVisit;
+  const evs = (i.events||[]).filter(e => !/^(Tribal interests (likely|possible)|Text has no)/.test(e.detail));
+  const top = Math.max(0, ...evs.map(e=>e.priority||0));
+  const ev = evs.find(e => (e.priority||0) === top);
+  const latest = ev && !/^New draft request/.test(ev.detail) ? ev.detail : `Status: ${i.status||"—"}`;
+  const short = i.bill || i.lc;
+  const removed = (i.changes||[]).some(c=>c.consultation_removed);
+  const body = i.tribal==="none" && !i.signals ? `
+      <dl>${i.requester?`<dt>Requested by</dt><dd>${esc(i.requester)}</dd>`:""}
+        ${i.by_request_of && i.by_request_of!==i.requester?`<dt>By request of</dt><dd>${esc(i.by_request_of)}</dd>`:""}
+        ${i.sponsor?`<dt>Sponsor</dt><dd>${esc(i.sponsor)}</dd>`:""}
+        <dt>Status</dt><dd>${esc(i.status||"—")} ${i.status_date?`(${esc(i.status_date)})`:""}</dd>
+        ${(i.tags||[]).length?`<dt>Pathways</dt><dd>${esc(i.tags.join(", "))}</dd>`:""}
+        <dt>Tribal screening</dt><dd>No Tribal signal found (${esc(i.basis||"title only")}).</dd></dl>
+      <div class="links"><a href="${esc(textTabUrl(i.link))}" target="_blank" rel="noopener">Read the ${i.bill?"bill":"draft"} text of ${esc(short)} on legmt.gov</a>
+        <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">${esc(short)} summary and status</a>
+        <a href="participate.html?bill=${encodeURIComponent(short)}&title=${encodeURIComponent(i.title||"")}&link=${encodeURIComponent(textTabUrl(i.link||""))}">Watch or testify on ${esc(short)}</a>
+        ${i.text_url?`<a href="${esc(safeUrl(i.text_url))}" target="_blank" rel="noopener">Latest text of ${esc(short)} (PDF)</a>`:""}</div>
+      ${reviewArea(i)}` : `
+      <dl>
+        <dt>Requested by</dt><dd>${esc(i.requester||"—")}</dd>
+        ${i.by_request_of && i.by_request_of!==i.requester?`<dt>By request of</dt><dd>${esc(i.by_request_of)}</dd>`:""}
+        ${i.sponsor?`<dt>Sponsor</dt><dd>${esc(i.sponsor)}</dd>`:""}
+        <dt>Status</dt><dd>${esc(i.status||"—")} ${i.status_date?`(${esc(i.status_date)})`:""}</dd>
+        ${(i.subjects||[]).length?`<dt>Subjects</dt><dd>${esc(i.subjects.join(", "))}</dd>`:""}
+        <dt>Pathways</dt><dd>${esc((i.tags||[]).join(", ")||"—")}</dd>
+        <dt>Screened on</dt><dd>${esc(i.basis)}${i.version?`, ${esc(i.version)}`:""}</dd>
+      </dl>
+      ${r.public_note?`<h3>AIGPI note</h3><blockquote>${esc(r.public_note)}</blockquote>`:""}
+      <h3>Why it was flagged</h3>
+      <ul>${(i.signals||[]).map(s=>`<li><strong>${esc(s.type)}:</strong> ${esc(s.detail.join(", "))}</li>`).join("")}</ul>
+      <h3>Consultation</h3>
+      <p class="flag ${ccls}">${esc(ctext)}${removed?" (consultation language was removed by amendment)":""}</p>
+      ${(i.evidence||[]).map(e=>`<blockquote><span class="k">${e.kind==="notice"?"Notice language":"Consultation language"}</span>${esc(e.text)}</blockquote>`).join("")}
+      ${(i.changes||[]).length?`<h3>What changed</h3>${i.changes.map(changeHTML).join("")}`:""}
+      ${(i.hearings||[]).length?`<h3>Hearings</h3><ul>${i.hearings.map(h=>`<li>${esc(h.date)} ${esc(h.time||"")} ${esc(h.location||"")}</li>`).join("")}</ul>`:""}
+      <h3>Documents</h3>
+      <div class="links">
+        <a href="${esc(textTabUrl(i.link))}" target="_blank" rel="noopener">Read the ${i.bill?"bill":"draft"} text of ${esc(short)} on legmt.gov</a>
+        <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">${esc(short)} summary and status</a>
+        <a href="participate.html?bill=${encodeURIComponent(short)}&title=${encodeURIComponent(i.title||"")}&link=${encodeURIComponent(textTabUrl(i.link||""))}">Watch or testify on ${esc(short)}</a>
+        ${(i.versions||[]).slice().reverse().map(v=>`<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">${esc(short)} ${esc(v.label)} (PDF)</a>`).join("")}
+        ${(i.fiscal||[]).slice().reverse().map(v=>`<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">${esc(short)} ${esc(v.label)} (PDF)</a>`).join("")}
+        ${(i.amendments||[]).map(v=>`<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">Amendment ${esc(v.file)}</a>`).join("")}
+      </div>
+      ${(i.mca||[]).length?`<p class="hist">Cites MCA ${esc(i.mca.join(", "))}</p>`:""}
+      ${(i.events||[]).length?`<h3>Activity</h3><ul class="hist">${i.events.map(e=>`<li>${esc(when(e.ts))}: ${esc(e.detail)}</li>`).join("")}</ul>`:""}
+      ${reviewArea(i)}`;
+  const topics = [(i.tags||[]).length?`Pathways: ${i.tags.join(", ")}`:"", (i.maic_tags||[]).length?`MAIC priorities: ${i.maic_tags.join(", ")}`:""].filter(Boolean);
+  return `<li class="item"><details data-key="${esc(i.key)}">
+    <summary>${weight(i.tribal||"none")}<div>
+      <div class="top"><span class="idn">${esc(i.id||i.lc)}</span>
+        <span class="lvl l-${esc(i.tribal||"none")}">${lvl}</span>
+        ${i.tribal!=="none"?`<span class="flag ${ccls}">${esc(removed?"Consultation removed by amendment":ctext)}</span>`:""}
+        ${reviewBadge(i)}<span class="mb">${maicBadges(i)}</span>
+        ${isNew?'<span class="new">New since your last visit</span>':""}</div>
+      <p class="title">${esc(i.title)}</p>
+      <div class="latest">${esc(latest)}${i.updated?` <span>(${esc(when(i.updated))})</span>`:""}</div>
+      ${topics.length?`<div class="tags">${esc(topics.join(" · "))}</div>`:""}
+    </div></summary>
+    <div class="body">${body}</div></details></li>`;
+}
+
+// Topic filter and search apply to every view, so the counts on the view buttons match what you'll see.
+// Search: bill and LC numbers match however they're typed (HB101, hb 101, LC465);
+// anything else matches as text. While searching, every bill in the session is searched.
+const BILL_RE = /^(hb|sb|hj|sj|hr|sr)\s*0*(\d{1,4})$/i, LC_RE = /^lc\s*0*(\d{1,4})$/i;
+function parseQuery(raw){
+  const q = (raw||"").trim();
+  let m = q.match(BILL_RE);
+  if (m) return {bill: `${m[1].toUpperCase()} ${parseInt(m[2],10)}`};
+  m = q.match(LC_RE);
+  if (m) return {lc: "LC" + String(parseInt(m[1],10)).padStart(4,"0")};
+  return {text: q.toLowerCase()};
+}
+function matchesSearch(i){
+  const p = parseQuery(state.q);
+  if (p.bill) return (i.bill||"").toUpperCase() === p.bill;
+  if (p.lc) return (i.lc||"").toUpperCase() === p.lc;
+  if (!p.text) return true;
+  const hay = [i.id,i.lc,i.title,i.requester,i.by_request_of,i.sponsor,(i.tags||[]).join(" "),(i.maic_tags||[]).join(" "),
+               (i.subjects||[]).join(" "),(i.signals||[]).map(s=>s.detail.join(" ")).join(" ")].join(" ").toLowerCase();
+  return hay.includes(p.text) || hay.replace(/\s+/g,"").includes(p.text.replace(/\s+/g,""));
+}
+function matchesTopic(i){
+  if (!state.tag) return true;
+  const [kind, name] = [state.tag.slice(0,2), state.tag.slice(2)];
+  return kind==="m:" ? (i.maic_tags||[]).includes(name) : (i.tags||[]).includes(name);
+}
+const matchesFilters = i => matchesTopic(i) && matchesSearch(i);
+const searching = () => !!state.q.trim();
+function filtered(){
+  const f = state.feed; if(!f) return [];
+  const view = VIEWS.find(v=>v.id===state.view) || VIEWS[0];
+  return f.items.filter(i => view.test(i) && matchesFilters(i) && (view.id!=="maic" || memberFilter(i)));
+}
+function renderViews(){
+  const f = state.feed; if(!f) return;
+  const base = f.items.filter(matchesFilters);
+  const btn = v => `<button type="button" data-view="${v.id}" aria-pressed="${v.id===state.view}">${esc(v.label)} <span class="n">${base.filter(v.test).length}</span></button>`;
+  document.getElementById("views").innerHTML = TAB_GROUPS
+    .map(g => ({...g, views: g.ids.map(id => VIEWS.find(v=>v.id===id)).filter(v => v && (!v.reviewer || state.aigpiView))}))
+    .filter(g => g.views.length)
+    .map(g => `<div class="tg" role="group" aria-labelledby="tg-${g.id}"><span class="tg-l" id="tg-${g.id}">${g.label}</span>
+        <div class="seg">${g.views.map(btn).join("")}</div></div>`).join("");
+  const nf = (state.tag ? 1 : 0) + (state.sessions && state.session !== (state.sessions[0]||{}).id ? 1 : 0);
+  document.getElementById("filters-count").textContent = nf ? String(nf) : "";
+  document.getElementById("filters-btn").setAttribute("aria-label", nf ? `Filters, ${nf} on` : "Filters");
+  document.getElementById("view-note").textContent = searching()
+    ? `Showing matches in ${(VIEWS.find(v=>v.id===state.view)||VIEWS[0]).label}. Choose another tab to narrow your matches; the numbers show where they fall. Clear the search to see everything again.`
+    : (VIEWS.find(v=>v.id===state.view)||VIEWS[0]).note + (state.tag ? " Counts include your topic filter." : "");
+}
+function renderMembers(){
+  const row = document.getElementById("member-row");
+  row.hidden = state.view!=="maic" || !state.membersLoaded;
+  if (row.hidden) return;
+  const base = state.feed.items.filter(i => matchesFilters(i));
+  const act = state.members.filter(m=>m.active);
+  if (state.member && state.member!=="*" && !act.some(m=>m.name===state.member)) state.member = "";
+  const opt = (v,l) => `<option value="${esc(v)}" ${v===state.member?"selected":""}>${esc(l)}</option>`;
+  document.getElementById("member").innerHTML = opt("", "Everything in the MAIC tab")
+    + opt("*", `Bills by any MAIC member (${base.filter(i=>memberRoles(i).length).length})`)
+    + act.slice().sort((a,b)=>a.name.localeCompare(b.name))
+        .map(m => opt(m.name, `${m.name} (${base.filter(i=>memberRoles(i).some(r=>r.member===m.name)).length})`)).join("");
+}
+function renderTopics(){
+  const f = state.feed;
+  const pw = [...new Set(f.items.flatMap(i=>i.tags||[]))].sort();
+  const mp = [...new Set(f.items.flatMap(i=>i.maic_tags||[]))].sort();
+  const opt = (v,l) => `<option value="${esc(v)}" ${v===state.tag?"selected":""}>${esc(l)}</option>`;
+  document.getElementById("tag").innerHTML = `<option value="">All topics</option>`
+    + (pw.length?`<optgroup label="Pathways">${pw.map(t=>opt("p:"+t,t)).join("")}</optgroup>`:"")
+    + (mp.length?`<optgroup label="MAIC priorities">${mp.map(t=>opt("m:"+t,t)).join("")}</optgroup>`:"");
+}
+
+function render(){
+  const f = state.feed; if(!f) return;
+  renderViews();
+  renderTopics();
+  renderMembers();
+  document.getElementById("exports").hidden = !state.role;
+  const items = filtered();
+  const list = document.getElementById("list");
+  list.innerHTML = items.length ? items.slice(0,state.shown).map(itemHTML).join("")
+    : (searching() ? `<li class="empty">No bill matches in ${esc((VIEWS.find(v=>v.id===state.view)||VIEWS[0]).label)} for the ${esc(f.label)} session${state.tag?" with this topic filter":""}.${state.view!=="all"?" Choose All bills to search everything.":""} Try another session, or check the number in <a href="https://bills.legmt.gov/" target="_blank" rel="noopener">Bill Explorer</a>.</li>`
+                   : `<li class="empty">Nothing in this view. Pick All topics or try another view.</li>`);
+  document.getElementById("more").hidden = items.length <= state.shown;
+  const nNew = lastVisit ? f.items.filter(i=>i.updated && i.updated>lastVisit).length : 0;
+  document.getElementById("status").textContent =
+    `${items.length} ${items.length===1?"bill":"bills"} · ${f.label} session · updated ${when(f.generated)}` + (nNew?` · ${nNew} changed since your last visit`:"");
+  const today = new Date().toISOString().slice(0,10);
+  const hear = f.items.flatMap(i => (i.hearings||[]).filter(h=>(h.date||"")>=today).map(h=>({h,i})))
+    .filter(x=>x.i.tribal!=="none").sort((a,b)=>(a.h.date+(a.h.time||"")).localeCompare(b.h.date+(b.h.time||"")));
+  document.getElementById("hearings").hidden = !hear.length;
+  document.getElementById("hear-list").innerHTML = hear.slice(0,8).map(({h,i}) =>
+    `<li><strong>${esc(h.date)} ${esc(h.time||"")}</strong>: ${esc(i.id)}, ${esc(i.title)} (${esc(h.location||"location to be announced")})</li>`).join("");
+}
+
+function renderSessions(){
+  const sel = document.getElementById("session");
+  sel.parentElement.hidden = state.sessions.length < 2;
+  sel.innerHTML = state.sessions.map(s=>`<option value="${esc(s.id)}" ${s.id===state.session?"selected":""}>${esc(s.label)} session (${s.flagged ?? s.count} flagged)</option>`).join("");
+}
+
+/* ---------- data ---------- */
+// Supabase returns at most 1,000 rows per request, so read long tables a page at a time.
+async function fetchAll(make){
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const {data, error} = await make().range(from, from + 999);
+    if (error) return {data: out.length ? out : null, error};
+    out.push(...(data||[]));
+    if (!data || data.length < 1000) return {data: out, error: null};
+  }
+}
+async function loadReviews(){
+  if (!state.sb) return;
+  const {data, error} = await fetchAll(() => state.sb.from("reviews").select("*").order("item_key"));
+  if (!error && data) state.reviews = Object.fromEntries(data.map(r=>[r.item_key, r]));
+}
+async function loadMaic(){
+  state.maicNotes = {}; state.watch = {};
+  if (!state.sb) return;
+  const n = await fetchAll(() => state.sb.from("maic_notes").select("*").order("created_at").order("id"));
+  if (!n.error && n.data) for (const x of n.data) (state.maicNotes[x.item_key] ||= []).push(x);
+  if (state.maic || state.reviewer || state.advocate) {
+    const w = await fetchAll(() => state.sb.from("maic_watch").select("*").order("item_key"));
+    if (!w.error && w.data) state.watch = Object.fromEntries(w.data.map(r=>[r.item_key, r]));
+  }
+}
+async function loadMembers(){
+  if (!state.sb) return;
+  const {data, error} = await state.sb.from("maic_members").select("id,name,match_names,active").order("name");
+  if (error || !data) return;          // table not set up yet: fall back to the names in the feed
+  state.members = data.map(m => ({...m,
+    _toks: [m.name, ...String(m.match_names||"").split(";")].map(nameWords).filter(t=>t.length)}));
+  state.membersLoaded = true;
+  memberCache = new Map();
+}
+async function load(){
+  const st = document.getElementById("status");
+  st.textContent = "Loading…";
+  try {
+    const s = await (await fetch("sessions.json?t="+Date.now(), {cache:"no-store"})).json();
+    state.sessions = s.sessions;
+    if (!state.session) state.session = store.get("bw-session") || s.current;
+    if (!state.sessions.find(x=>x.id===state.session)) state.session = s.current;
+    if (!state.sessions.find(x=>x.id===state.session)) state.session = (state.sessions[0]||{}).id;
+    renderSessions();
+    const meta = state.sessions.find(x=>x.id===state.session);
+    const r = await fetch(meta.file+"?t="+Date.now(), {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    state.feed = await r.json();
+    memberCache = new Map();
+    lastVisit = store.get("bw-last-visit-"+state.session);
+    await loadReviews();
+    await loadMaic();
+    render();
+  } catch(e) {
+    st.textContent = "Couldn't load the list. Check your connection, then choose Refresh.";
+  }
+}
+
+/* Screen readers hear messages through one live region that is always on the page. */
+function announce(text){ const a = document.getElementById("announce"); a.textContent = ""; setTimeout(() => { a.textContent = text; }, 60); }
+
+/* ---------- sign-in: email and password; an admin approves access ---------- */
+const ASKABLE = {maic:"MAIC member", advocate:"Advocate (view only)", reviewer:"AIGPI reviewer"};
+function renderAccount(msg, isErr){
+  const outer = document.getElementById("account");
+  if (!state.sb) { outer.innerHTML = ""; return; }
+  // Everything about signing in lives in one small menu in the corner.
+  const first = state.user ? (state.user.email.split("@")[0].split(/[._-]/)[0] || "Account") : "";
+  const label = !state.user ? "Sign in" : esc(first.charAt(0).toUpperCase() + first.slice(1))
+    + (state.role==="admin" && state.requestCount ? ` <span class="badge" aria-hidden="true">${state.requestCount}</span><span class="sr">, ${state.requestCount} access requests waiting</span>` : "")
+    + (state.role && newAlertCount() ? ` <span class="badge alert-badge" aria-hidden="true">${newAlertCount()}</span><span class="sr">, ${newAlertCount()} new alerts</span>` : "");
+  if (msg || state.mode) state.acctOpen = true;
+  outer.innerHTML = `<details class="acct" id="acct" ${state.acctOpen?"open":""}><summary>${label}</summary><div class="acct-panel" id="acct-panel"></div></details>`;
+  outer.querySelector("details").addEventListener("toggle", e => { state.acctOpen = e.target.open; });
+  const box = document.getElementById("acct-panel");
+  const note = msg ? `<p class="${isErr?"err":""}">${esc(msg)}</p>` : "";
+  if (msg) announce(msg);
+  const link = (id, text) => `<button type="button" class="link" id="${id}">${text}</button>`;
+  const field = (name, label, type, extra="") => `<label class="fld"><span>${label}</span><input name="${name}" type="${type}" ${extra}></label>`;
+  if (state.user && state.mode==="newpw") {
+    box.innerHTML = `<form id="newpw">${field("password","New password","password",'autocomplete="new-password" minlength="8" required')}
+      <button type="submit" class="btn">Save password</button></form><p>Choose a password for ${esc(state.user.email)}. ${link("cancel-pw","Cancel")}</p>${note}`;
+  } else if (state.user) {
+    let what;
+    if (state.role) { const na = newAlertCount();
+      what = `<span class="who">${esc(ROLES[state.role])}</span>
+        ${link("alerts-btn", state.alertsOpen?"Close alerts":`Alerts${na?` (${na} new)`:""}`)}
+        ${state.role==="admin"?link("people-btn", state.peopleOpen?"Close People":`People${state.requestCount?` (${state.requestCount} waiting)`:""}`):""}`; }
+    else if (state.roleError) what = `<span class="err">Couldn't check your access: ${esc(state.roleError)}</span>`;
+    else if (state.myRequest) what = `Your request for ${esc(ASKABLE[state.myRequest.requested_role])} access is waiting for an AIGPI admin. ${link("withdraw","Withdraw")}`;
+    else what = `</p><form id="request">
+        ${field("name","Your name","text",`autocomplete="name" required value="${esc(state.pendingName||"")}"`)}
+        <label><span class="sr">Access you need</span><select name="role">
+          ${Object.entries(ASKABLE).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label>
+        <button type="submit" class="btn primary">Request access</button></form><p class="hist">An AIGPI admin approves each request.`;
+    box.innerHTML = `<p>Signed in as ${esc(state.user.email)}</p><p>${what}</p><p>${link("set-pw","Set password")} · ${link("signout","Sign out")}</p>${note}`;
+  } else if (state.mode==="code") {
+    box.innerHTML = `<form id="code">${field("code","Code from email","text",'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required')}
+      <button type="submit" class="btn">Continue</button></form>
+      <p>We emailed ${esc(state.pendingEmail)}. <strong>Open the link in that email on this device</strong>, and Bill Watch will ask you to choose a password. If the email shows a code instead, enter it here. ${link("to-signin","Back to sign in")}</p>${note}`;
+  } else if (state.mode==="forgot") {
+    box.innerHTML = `<form id="forgot">${field("email","Email","email",`autocomplete="email" required value="${esc(state.lastEmail||"")}"`)}
+      <button type="submit" class="btn">Email me a sign-in link</button></form>
+      <p>We'll email you a one-time link so you can set a new password. ${link("to-signin","Back to sign in")}</p>${note}`;
+  } else if (state.mode==="create") {
+    box.innerHTML = `<form id="create">${field("name","Your name","text",'autocomplete="name" required')}
+      ${field("email","Email","email",`autocomplete="email" required value="${esc(state.lastEmail||"")}"`)}
+      ${field("password","Password (8+ characters)","password",'autocomplete="new-password" minlength="8" required')}
+      <button type="submit" class="btn primary">Create account</button></form>
+      <p>For AIGPI reviewers and MAIC members. ${link("to-signin","I already have an account")}</p>${note}`;
+  } else {
+    box.innerHTML = `<form id="signin">${field("email","Email","email",`autocomplete="email" required value="${esc(state.lastEmail||"")}"`)}
+      ${field("password","Password","password",'autocomplete="current-password" required')}
+      <button type="submit" class="btn">Sign in</button></form>
+      <p>${link("to-create","Create account")} · ${link("to-forgot","Forgot password?")}</p>${note}`;
+  }
+}
+async function checkUser(){
+  const {data} = await state.sb.auth.getUser();
+  state.user = data && data.user;
+  state.role = null; state.roleError = null; state.myRequest = null; state.requestCount = 0;
+  if (state.user) {
+    const r = await state.sb.rpc("my_role");
+    if (r.error) state.roleError = r.error.message; else state.role = ROLES[r.data] ? r.data : null;
+    if (!state.role && !state.roleError) {
+      const q = await state.sb.from("access_requests").select("*").eq("user_id", state.user.id);
+      state.myRequest = (q.data||[])[0] || null;
+    }
+    if (state.role==="admin") {
+      const q = await state.sb.from("access_requests").select("user_id");
+      state.requestCount = (q.data||[]).length;
+    }
+  } else state.mode = state.mode==="newpw" ? null : state.mode;
+  state.reviewer = state.role==="admin" || state.role==="reviewer";
+  state.maic = state.role==="maic";
+  state.advocate = state.role==="advocate";
+  // Who may look at AIGPI's review queue and internal notes: reviewers (who can also edit) and advocates (read only).
+  state.aigpiView = state.reviewer || state.advocate;
+  if (!state.aigpiView && state.view==="queue") state.view = "attention";
+  if (state.role!=="admin") state.peopleOpen = false;
+  if (!state.role) state.alertsOpen = false;
+  await Promise.all([loadMaic(), loadAlertPrefs()]);
+  if (state.role && new URLSearchParams(location.search).has("alerts")) state.alertsOpen = true;
+  renderAccount(); renderPeople(); renderAlerts(); render();
+}
+
+/* ---------- People (admins): approve requests, change roles, remove ---------- */
+async function renderPeople(msg, isErr){
+  if (msg) announce(msg);
+  const box = document.getElementById("people");
+  if (!state.peopleOpen || state.role!=="admin") { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const [pp, rq] = await Promise.all([state.sb.from("people").select("*").order("role").order("email"),
+                                       state.sb.from("access_requests").select("*").order("created_at")]);
+  const reqs = rq.data || [];
+  state.requestCount = reqs.length;
+  const roleSel = (attr, cur, dis) => `<select ${attr} ${dis?"disabled":""}>
+      ${Object.entries(ROLES).map(([k,l])=>`<option value="${k}" ${cur===k?"selected":""}>${l}</option>`).join("")}</select>`;
+  const mine = p => p.user_id ? p.user_id===state.user.id : p.email===state.user.email.toLowerCase();
+  box.innerHTML = `<h2 id="people-h">People</h2>
+    ${msg?`<p class="${isErr?"err":""}">${esc(msg)}</p>`:""}
+    <h3>Waiting for approval (${reqs.length})</h3>
+    ${reqs.length ? `<p class="hist">Approve only people you know asked for access. Bill Watch doesn't verify email addresses, so anyone could type in someone else's. If you're not sure, check with the person directly (by phone or a known email) before approving.</p>
+      <table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+      ${reqs.map(r=>`<tr><td>${esc(r.name||"")}</td><td>${esc(r.email)} <span class="hist">${esc(when(r.created_at))}</span></td>
+        <td>${roleSel(`data-approve-role="${esc(r.user_id)}" aria-label="Access for ${esc(r.email)}"`, r.requested_role)}</td>
+        <td><button type="button" class="btn primary" data-approve="${esc(r.user_id)}" data-email="${esc(r.email)}">Approve</button>
+            <button type="button" class="link" data-decline="${esc(r.user_id)}" data-email="${esc(r.email)}">Decline</button></td></tr>`).join("")}
+      </tbody></table>` : `<p class="hist">No requests right now.</p>`}
+    <h3>People with access</h3>
+    ${pp.error?`<p class="err">Couldn't load people: ${esc(pp.error.message)}</p>`:`<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th><span class="sr">Remove</span></th></tr></thead><tbody>
+      ${(pp.data||[]).map(p=>`<tr><td>${esc(p.name||"")}${p.user_id?"":` <span class="hist">(not signed in yet)</span>`}</td><td>${esc(p.email)}</td>
+        <td>${roleSel(`data-role-for="${esc(p.email)}" aria-label="Role for ${esc(p.email)}"`, p.role, mine(p))}</td>
+        <td>${mine(p)?`<span class="hist">You</span>`:`<button type="button" class="link" data-remove-person="${esc(p.email)}">Remove</button>`}</td></tr>`).join("")}
+    </tbody></table>`}
+    ${membersAdmin()}`;
+  renderAccount();
+  if (state.legislators===null) {
+    state.legislators = [];
+    try { const r = await fetch("legislators.json", {cache:"no-store"}); if (r.ok) state.legislators = await r.json(); } catch(e) {}
+    const dl = document.getElementById("legislator-names");
+    if (dl) dl.innerHTML = state.legislators.map(n=>`<option value="${esc(n)}">`).join("");
+  }
+}
+
+/* ---------- app alerts ----------
+   The 4-hour update sends notifications (see send_app_alerts in billwatch.py). The same rules decide
+   what shows in the Alerts list here, so nothing is lost if a notification is swiped away. */
+const ALERT_GROUPS = {flagged:"flagged", gap:"consultation", consultation_removed:"consultation", hearing:"hearing",
+  introduced:"moves", status_change:"moves", amended:"moves", new_text:"moves", fiscal:"moves", amendment:"moves", aigpi_confirmed:"aigpi"};
+const ALERT_KINDS = [["flagged","Newly flagged for Tribal interests"], ["consultation","Consultation language missing or removed"],
+  ["hearing","Hearings scheduled"], ["moves","Bill moves: introduced, new text, amendments, fiscal notes, status"],
+  ["aigpi","AIGPI confirms Tribal interests"]];
+const DEFAULT_PREFS = {watchlist:true, members:["*"], flagged:false, kinds:ALERT_KINDS.map(k=>k[0])};
+const ALERT_DAYS = 14;
+async function loadAlertPrefs(){
+  state.alertPrefs = {...DEFAULT_PREFS};
+  if (!state.sb || !state.role) return;
+  const {data} = await state.sb.from("alert_prefs").select("*").eq("user_id", state.user.id);
+  state.alertPrefsSaved = !!(data && data[0]);
+  if (state.alertPrefsSaved) state.alertPrefs = {...DEFAULT_PREFS, ...data[0]};
+}
+// Changes in the last two weeks that match this person's alert settings, newest first.
+function recentAlerts(){
+  if (!state.feed || !state.role) return [];
+  const p = state.alertPrefs || DEFAULT_PREFS, kinds = new Set(p.kinds||[]), members = new Set(p.members||[]);
+  const since = new Date(Date.now() - ALERT_DAYS*864e5).toISOString();
+  const out = [];
+  for (const i of state.feed.items) {
+    const evs = (i.events||[]).filter(e => e.ts >= since && kinds.has(ALERT_GROUPS[e.kind]));
+    if (!evs.length) continue;
+    const inScope = (p.watchlist && watched(i)) || (members.size && memberRoles(i).some(r => members.has("*") || members.has(r.member)))
+                    || (p.flagged && (i.tribal==="likely" || i.tribal==="possible"));
+    if (inScope) out.push({i, evs, ts: evs.map(e=>e.ts).sort().pop()});
+  }
+  return out.sort((a,b) => b.ts.localeCompare(a.ts));
+}
+function newAlertCount(){
+  const seen = store.get("bw-alerts-seen") || "";
+  return recentAlerts().filter(a => a.ts > seen).length;
+}
+function markAlertsSeen(){ store.set("bw-alerts-seen-prev", store.get("bw-alerts-seen") || ""); store.set("bw-alerts-seen", new Date().toISOString()); }
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function currentPush(){
+  if (!pushSupported()) return null;
+  try { const reg = await navigator.serviceWorker.getRegistration(); return reg ? await reg.pushManager.getSubscription() : null; }
+  catch(e) { return null; }
+}
+async function renderAlerts(msg, isErr){
+  if (msg) announce(msg);
+  const box = document.getElementById("alerts-panel");
+  if (!state.alertsOpen || !state.role) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const p = state.alertPrefs || DEFAULT_PREFS;
+  const sub = await currentPush();
+  let device;
+  if (!CFG.vapidPublicKey) device = `<p class="hist">Notifications aren't set up for Bill Watch yet. You can still check the list below.</p>`;
+  else if (isIOS() && !standalone()) device = `<p>To get notifications on an iPhone or iPad, first add Bill Watch to your Home Screen:
+      tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>. Open Bill Watch from the new icon, sign in, and come back here.</p>`;
+  else if (!pushSupported()) device = `<p class="hist">This browser can't show notifications. Try Chrome, Edge, Firefox, or Safari, or check the list below.</p>`;
+  else if (Notification.permission==="denied") device = `<p>Notifications are blocked for Bill Watch in this browser. Allow them in your browser's site settings, then come back here.</p>`;
+  else if (sub) device = `<p><strong>Notifications are on for this device.</strong></p><p><button type="button" class="btn" id="push-off">Turn off on this device</button></p>`;
+  else device = `<p>Get a notification on this device when a bill you follow changes.</p><p><button type="button" class="btn primary" id="push-on">Turn on notifications</button></p>`;
+  const memberAll = (p.members||[]).includes("*");
+  const memberOpts = state.members.filter(m=>m.active).map(m => `<label class="opt"><input type="checkbox" name="member" value="${esc(m.name)}"
+      ${memberAll || (p.members||[]).includes(m.name) ? "checked" : ""}> ${esc(m.name)}</label>`).join("");
+  const box2 = (name, label, on) => `<label class="opt"><input type="checkbox" name="${name}" ${on?"checked":""}> ${label}</label>`;
+  const list = recentAlerts();
+  const seen = store.get("bw-alerts-seen-prev") || "";
+  box.innerHTML = `<h2 id="alerts-h">Alerts</h2>
+    <div class="alert-device">${device}</div>
+    <details class="alert-choices" ${state.alertPrefsSaved===false?"open":""}><summary>Choose what you hear about</summary>
+    <form id="alert-prefs">
+      <fieldset><legend>Which bills</legend>
+        ${box2("watchlist","Bills on the MAIC watchlist", p.watchlist)}
+        ${box2("flagged","Every bill flagged for Tribal interests", p.flagged)}
+        <p class="hist">Bills these MAIC members sponsor or requested:</p>
+        <div class="member-checks">${memberOpts || `<span class="hist">No MAIC members are listed yet.</span>`}</div>
+      </fieldset>
+      <fieldset><legend>Which changes</legend>
+        ${ALERT_KINDS.map(([k,l]) => box2("kind-"+k, l, (p.kinds||[]).includes(k))).join("")}
+      </fieldset>
+      <p><button type="submit" class="btn primary">Save alert choices</button></p>
+    </form>
+    </details>
+    <h3>Recent changes for you</h3>
+    ${list.length ? `<ul class="alert-list">${list.slice(0,40).map(a => `<li>
+        <button type="button" class="link" data-alert-bill="${esc(a.i.bill||a.i.lc)}">${esc(a.i.bill||a.i.lc)}: ${esc(a.i.title||"")}</button>
+        ${a.ts > seen ? `<span class="new">New</span>` : ""}
+        <span class="hist">${esc(a.evs.map(e=>e.detail).join("; "))} · ${esc(when(a.ts))}</span></li>`).join("")}</ul>`
+      : `<p class="hist">No changes in the last ${ALERT_DAYS} days match your choices.</p>`}`;
+}
+async function saveAlertPrefs(f){
+  const chosen = [...f.querySelectorAll('input[name="member"]:checked')].map(x=>x.value);
+  const all = state.members.filter(m=>m.active).length;
+  const prefs = {user_id: state.user.id, watchlist: f.watchlist.checked, flagged: f.flagged.checked,
+    members: chosen.length && chosen.length===all ? ["*"] : chosen,
+    kinds: ALERT_KINDS.map(k=>k[0]).filter(k => f["kind-"+k].checked), updated_at: new Date().toISOString()};
+  const {error} = await state.sb.from("alert_prefs").upsert(prefs, {onConflict: "user_id"});
+  if (!error) { state.alertPrefs = {...DEFAULT_PREFS, ...prefs}; state.alertPrefsSaved = true; }
+  renderAlerts(error ? "Not saved: " + error.message : "Alert choices saved.", !!error);
+  renderAccount();
+}
+function keyBytes(b64){ const s = atob((b64 + "===".slice((b64.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/"));
+  return Uint8Array.from(s, c => c.charCodeAt(0)); }
+async function turnOnPush(){
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { renderAlerts("Notifications weren't allowed. You can still check the list here."); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(CFG.vapidPublicKey)});
+    const j = sub.toJSON();
+    const {error} = await state.sb.rpc("register_push", {p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth});
+    if (error) { await sub.unsubscribe(); renderAlerts("Couldn't turn on notifications: " + error.message, true); return; }
+    renderAlerts("Notifications are on for this device.");
+  } catch(e) { renderAlerts("Couldn't turn on notifications on this device.", true); }
+}
+async function turnOffPush(){
+  const sub = await currentPush();
+  if (sub) { await state.sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+  renderAlerts("Notifications are off for this device.");
+}
+
+/* ---------- export (signed-in only): print or spreadsheet of the current tab ---------- */
+const REVIEW_LABEL = {confirmed:"AIGPI tracking", not_implicated:"AIGPI: not implicated", unreviewed:"Not yet reviewed"};
+async function exportRows(){
+  const items = filtered();
+  const view = (VIEWS.find(v=>v.id===state.view)||VIEWS[0]).label;
+  let internal = {};
+  if (state.aigpiView && items.length) {         // AIGPI internal notes, read only when exporting
+    const keys = items.map(i=>i.key);
+    for (let k = 0; k < keys.length; k += 150) {
+      const chunk = keys.slice(k, k + 150);
+      const r = await fetchAll(() => state.sb.from("review_notes").select("*").in("item_key", chunk).order("created_at").order("id"));
+      for (const n of (r.data||[])) (internal[n.item_key] ||= []).push(n);
+    }
+  }
+  const rows = items.map(i => {
+    const r = reviewOf(i), notes = state.maicNotes[i.key] || [];
+    return {i, cells: {
+      "Bill or draft": i.bill || i.lc, "LC": i.lc || "", "Title": i.title || "",
+      "Sponsor": i.sponsor || "", "Requested by": i.requester || "", "By request of": i.by_request_of || "",
+      "Status": [i.status, i.status_date && `(${i.status_date})`].filter(Boolean).join(" "),
+      "Tribal interests": (LEVEL[i.tribal]||LEVEL.none)[0],
+      "Consultation": i.tribal==="none" ? "" : (CONSULT[i.consultation]||CONSULT.unknown)[0],
+      "AIGPI review": stale(i) ? "Amended since AIGPI review" : (REVIEW_LABEL[r.tribal_interest] || (i.tribal==="none" ? "" : "Not yet reviewed")),
+      "AIGPI public note": r.public_note || "",
+      "Pathways": (i.tags||[]).join("; "), "MAIC priorities": (i.maic_tags||[]).join("; "),
+      "MAIC members": memberRoles(i).map(m=>`${m.member} (${m.role})`).join("; "),
+      "MAIC watchlist": watched(i) ? "Yes" : "",
+      "MAIC notes": notes.map(n=>`[${n.visibility==="private"?"Private: MAIC + AIGPI":"Public"}] ${n.note} (${n.author_name||n.author_email||"MAIC member"}, ${when(n.created_at)})`).join("\n"),
+      ...(state.aigpiView ? {"AIGPI internal notes": (internal[i.key]||[]).map(n=>`${n.note} (${n.author_email}, ${when(n.created_at)})`).join("\n")} : {}),
+      "Bill text link": textTabUrl(i.link)}};
+  });
+  const hasPrivate = rows.some(x => /\[Private/.test(x.cells["MAIC notes"]) || x.cells["AIGPI internal notes"]);
+  const filters = [state.tag && `Topic: ${state.tag.slice(2)}`, state.q.trim() && `Search: "${state.q.trim()}"`,
+                   state.view==="maic" && state.member && `Member: ${state.member==="*" ? "any MAIC member" : state.member}`].filter(Boolean);
+  return {rows, view, filters, hasPrivate};
+}
+// A spreadsheet cell that starts with = + - or @ could run as a formula; prefix it so it stays text.
+const csvCell = v => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g,'""')}"`; };
+async function exportCSV(){
+  const btn = document.getElementById("export-csv"); btn.disabled = true;
+  try {
+    const {rows, view} = await exportRows();
+    if (!rows.length) { announce("Nothing to export in this tab."); return; }
+    const head = Object.keys(rows[0].cells);
+    const csv = "\ufeff" + [head.map(csvCell).join(","), ...rows.map(x => head.map(h => csvCell(x.cells[h])).join(","))].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+    a.download = `bill-watch-${(state.feed.label||"").replace(/\W+/g,"")}-${view.toLowerCase().replace(/\W+/g,"-")}-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    announce(`Spreadsheet of ${rows.length} bills downloaded.`);
+  } finally { btn.disabled = false; }
+}
+async function exportPrint(){
+  const btn = document.getElementById("export-print"); btn.disabled = true;
+  try {
+    const {rows, view, filters, hasPrivate} = await exportRows();
+    if (!rows.length) { announce("Nothing to print in this tab."); return; }
+    if (rows.length > 400) { announce(`This tab has ${rows.length} bills, too many to print. Narrow it with a tab, topic, search, or member, or download the spreadsheet.`); return; }
+    const skip = new Set(["Bill or draft","Title","Bill text link"]);
+    document.getElementById("print-area").innerHTML = `
+      <h1>AIGPI Bill Watch: ${esc(view)}, ${esc(state.feed.label)} session</h1>
+      <p>${rows.length} bills. Printed ${esc(new Date().toLocaleString())}${filters.length?`. ${esc(filters.join(" · "))}`:""}.</p>
+      ${hasPrivate?`<p class="warn">Contains private MAIC or AIGPI notes. Don't share outside MAIC and AIGPI.</p>`:""}
+      ${rows.map(({i, cells}) => `<div class="pb"><h2>${esc(cells["Bill or draft"])}: ${esc(cells["Title"])}</h2><dl>
+        ${Object.entries(cells).filter(([k,v]) => v && !skip.has(k)).map(([k,v]) => `<dt>${esc(k)}</dt><dd>${esc(v).replace(/\n/g,"<br>")}</dd>`).join("")}
+        <dt>Bill text</dt><dd>${esc(cells["Bill text link"])}</dd></dl></div>`).join("")}`;
+    document.body.classList.add("printing");
+    window.print();
+  } finally { btn.disabled = false; }
+}
+window.addEventListener("afterprint", () => { document.body.classList.remove("printing"); document.getElementById("print-area").innerHTML = ""; });
+
+/* ---------- admin: the MAIC member list ---------- */
+function membersAdmin(){
+  const items = (state.feed && state.feed.items) || [];
+  const count = m => items.filter(i => memberRoles(i).some(r=>r.member===m.name)).length;
+  const rows = state.members.map(m => `<tr>
+      <td data-label="Name">${esc(m.name)}</td>
+      <td data-label="Other spellings"><input type="text" data-member-match="${esc(m.id)}" value="${esc(m.match_names||"")}" maxlength="300"
+           aria-label="Other spellings for ${esc(m.name)}, separated by semicolons"></td>
+      <td data-label="Bills this session">${m.active ? count(m) : `<span class="hist">paused</span>`}</td>
+      <td><label class="opt"><input type="checkbox" data-member-active="${esc(m.id)}" ${m.active?"checked":""}> <span class="sr">Include ${esc(m.name)} in the MAIC tab</span><span aria-hidden="true">Included</span></label></td>
+      <td><button type="button" class="link" data-remove-member="${esc(m.id)}" data-name="${esc(m.name)}">Remove</button></td></tr>`).join("");
+  return `<section class="members-admin" aria-labelledby="members-h">
+    <h3 id="members-h">MAIC members</h3>
+    <p class="hist">Bills these legislators sponsor or requested appear in the MAIC tab, with a menu to pick one member. Changes take effect right away.
+      Type names as Bill Explorer spells them; the box suggests names. If someone's bill count is 0, check the spelling, or add another spelling, such as a full first name.
+      Untick <strong>Included</strong> to pause someone without removing them.</p>
+    ${state.membersLoaded ? `<table class="mtable"><thead><tr><th>Name</th><th>Other spellings</th><th>Bills this session</th><th>In the MAIC tab</th><th><span class="sr">Remove</span></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="5" class="hist">No members yet.</td></tr>`}</tbody></table>`
+      : `<p class="err">The member list isn't set up yet. Run supabase/upgrade-v5.sql in Supabase.</p>`}
+    <form id="add-member">
+      <label>Name <input type="text" name="name" list="legislator-names" required minlength="2" maxlength="100" autocomplete="off"></label>
+      <label>Other spellings (optional) <input type="text" name="match" maxlength="300" autocomplete="off"></label>
+      <button type="submit" class="btn primary">Add member</button>
+    </form>
+    <datalist id="legislator-names">${(state.legislators||[]).map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+  </section>`;
+}
+async function afterMemberChange(msg, err){
+  await loadMembers();
+  render();
+  renderPeople(msg, err);
+}
+
+/* ---------- AIGPI review ---------- */
+async function loadNotes(form){
+  const ul = form.querySelector(".notes");
+  const {data, error} = await state.sb.from("review_notes").select("*").eq("item_key", form.dataset.key).order("created_at");
+  ul.innerHTML = error ? `<li class="hist">Couldn't load notes.</li>` :
+    (data.length ? data.map(n=>`<li>${esc(n.note)} <span class="hist">(${esc(n.author_email)}, ${esc(when(n.created_at))})</span></li>`).join("")
+                 : `<li class="hist">No internal notes yet.</li>`);
+}
+async function saveReview(form){
+  const key = form.dataset.key, item = state.feed.items.find(i=>i.key===key);
+  const msg = form.querySelector(".msg"); msg.className = "msg"; msg.textContent = "Saving…";
+  const val = n => (form.querySelector(`input[name="${n}-${CSS.escape(key)}"]:checked`)||{}).value || null;
+  const row = {item_key:key, bill_label:item.id||item.lc, tribal_interest: val("ti") || "unreviewed",
+               consultation: val("co"), public_note: form.public_note.value.trim() || null,
+               reviewed_version: item.version || "title only"};
+  const {data, error} = await state.sb.from("reviews").upsert(row).select();
+  if (error) { msg.className = "msg err"; msg.textContent = "Not saved: " + error.message; return; }
+  const note = form.internal_note.value.trim();
+  if (note) {
+    const n = await state.sb.from("review_notes").insert({item_key:key, note});
+    if (n.error) { msg.className = "msg err"; msg.textContent = "Review saved, note not saved: " + n.error.message; return; }
+    form.internal_note.value = "";
+  }
+  state.reviews[key] = data[0];
+  msg.className = "msg saved"; msg.textContent = "Review saved";
+  renderViews();
+  loadNotes(form);
+  const sum = form.closest("details").querySelector(".top");
+  const badge = sum.querySelector(".rv:not(.rv-maic)"); const tmp = document.createElement("span");
+  tmp.innerHTML = reviewBadge(item); if (badge && tmp.firstChild) badge.replaceWith(tmp.firstChild);
+}
+
+/* ---------- MAIC watchlist and notes ---------- */
+function refreshMaicBits(key){
+  const d = document.querySelector(`details[data-key="${CSS.escape(key)}"]`); if (!d) return;
+  const item = state.feed.items.find(i=>i.key===key);
+  const mb = d.querySelector(".mb"); if (mb) mb.innerHTML = maicBadges(item);
+  const btn = d.querySelector("[data-watch]");
+  if (btn) { btn.setAttribute("aria-pressed", watched(item)); btn.textContent = watched(item) ? "On the MAIC watchlist: remove" : "Add to the MAIC watchlist"; }
+  const ul = d.querySelector(".maic-notes"); if (ul) ul.innerHTML = maicNotesList(item);
+  renderViews();
+}
+async function toggleWatch(key){
+  const item = state.feed.items.find(i=>i.key===key);
+  const r = watched(item) ? await state.sb.from("maic_watch").delete().eq("item_key", key)
+                          : await state.sb.from("maic_watch").insert({item_key:key, bill_label:item.id||item.lc});
+  if (r.error) { alert("Watchlist not changed: " + r.error.message); return; }
+  if (watched(item)) delete state.watch[key]; else state.watch[key] = {item_key:key};
+  refreshMaicBits(key);
+}
+async function reloadMaicNotes(key){
+  const {data} = await state.sb.from("maic_notes").select("*").eq("item_key", key).order("created_at");
+  state.maicNotes[key] = data || [];
+  refreshMaicBits(key);
+}
+async function addMaicNote(form){
+  const key = form.dataset.key, item = state.feed.items.find(i=>i.key===key);
+  const msg = form.querySelector(".msg"); msg.className = "msg"; msg.textContent = "Saving…";
+  const vis = (form.querySelector(`input[name="vis-${CSS.escape(key)}"]:checked`)||{}).value || "private";
+  const {error} = await state.sb.from("maic_notes").insert({item_key:key, bill_label:item.id||item.lc, note:form.note.value.trim(), visibility:vis});
+  if (error) { msg.className = "msg err"; msg.textContent = "Not saved: " + error.message; return; }
+  form.note.value = ""; msg.className = "msg saved"; msg.textContent = "Note added";
+  reloadMaicNotes(key);
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", async e => {
+  const v = e.target.closest("[data-view]"); if (v) { state.view = v.dataset.view; state.preSearchView = null; state.shown = 60; render(); return; }
+  if (e.target.id==="signout") {
+    const sub = await currentPush();
+    if (sub) { await state.sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+    state.alertsOpen = false; await state.sb.auth.signOut(); state.mode = null; state.acctOpen = false; checkUser(); return; }
+  if (e.target.id==="set-pw") { state.mode = "newpw"; renderAccount(); return; }
+  if (e.target.id==="cancel-pw") { state.mode = null; renderAccount(); return; }
+  const go = {"to-signin":null, "to-create":"create", "to-forgot":"forgot"};
+  if (e.target.id in go) { state.mode = go[e.target.id]; renderAccount(); return; }
+  if (e.target.id==="withdraw") { await state.sb.from("access_requests").delete().eq("user_id", state.user.id); checkUser(); return; }
+  if (e.target.id==="alerts-btn") { state.alertsOpen = !state.alertsOpen; state.acctOpen = false;
+    if (state.alertsOpen) { renderAlerts(); markAlertsSeen(); document.getElementById("alerts-panel").scrollIntoView({block:"start"}); }
+    else renderAlerts();
+    renderAccount(); return; }
+  if (e.target.id==="push-on") { turnOnPush(); return; }
+  if (e.target.id==="push-off") { turnOffPush(); return; }
+  const ab = e.target.closest("[data-alert-bill]");
+  if (ab) { state.q = ab.dataset.alertBill; document.getElementById("q").value = state.q; state.view = "all";
+            state.alertsOpen = false; renderAlerts(); renderAccount(); render();
+            document.getElementById("main").scrollIntoView({block:"start"}); return; }
+  if (e.target.id==="people-btn") { state.peopleOpen = !state.peopleOpen; state.acctOpen = false; renderAccount(); renderPeople();
+    if (state.peopleOpen) document.getElementById("people").scrollIntoView({block:"start"}); return; }
+  const ap = e.target.closest("[data-approve]");
+  if (ap) { const role = document.querySelector(`[data-approve-role="${CSS.escape(ap.dataset.approve)}"]`).value;
+            const r = await state.sb.rpc("approve_request", {req_user: ap.dataset.approve, new_role: role});
+            renderPeople(r.error ? "Not approved: " + r.error.message : `${ap.dataset.email} now has ${ROLES[role]} access.`, !!r.error); return; }
+  const dc = e.target.closest("[data-decline]");
+  if (dc) { const r = await state.sb.from("access_requests").delete().eq("user_id", dc.dataset.decline);
+            renderPeople(r.error ? "Not declined: " + r.error.message : `Declined ${dc.dataset.email}.`, !!r.error); return; }
+  const w = e.target.closest("[data-watch]"); if (w) { toggleWatch(w.dataset.watch); return; }
+  const dn = e.target.closest("[data-del-note]");
+  if (dn) { const r = await state.sb.from("maic_notes").delete().eq("id", dn.dataset.delNote);
+            if (!r.error) reloadMaicNotes(dn.dataset.key); return; }
+  if (e.target.id==="export-csv") { document.getElementById("exports").open = false; exportCSV(); return; }
+  if (e.target.id==="export-print") { document.getElementById("exports").open = false; exportPrint(); return; }
+  const rm = e.target.closest("[data-remove-member]");
+  if (rm) { const r = await state.sb.from("maic_members").delete().eq("id", rm.dataset.removeMember);
+            afterMemberChange(r.error ? "Not removed: " + r.error.message : `Removed ${rm.dataset.name} from the MAIC member list.`, !!r.error); return; }
+  const rp = e.target.closest("[data-remove-person]");
+  if (rp) { const r = await state.sb.from("people").delete().eq("email", rp.dataset.removePerson);
+            renderPeople(r.error ? "Not removed: " + r.error.message : `Removed ${rp.dataset.removePerson}.`, !!r.error); }
+});
+document.addEventListener("change", async e => {
+  if (e.target.id==="member") { state.member = e.target.value; state.shown = 60; render(); return; }
+  const ma = e.target.closest("[data-member-active]");
+  if (ma) { const r = await state.sb.from("maic_members").update({active: ma.checked}).eq("id", ma.dataset.memberActive);
+            afterMemberChange(r.error ? "Not changed: " + r.error.message : (ma.checked ? "Member included in the MAIC tab." : "Member paused; their bills no longer count in the MAIC tab."), !!r.error); return; }
+  const mm = e.target.closest("[data-member-match]");
+  if (mm) { const r = await state.sb.from("maic_members").update({match_names: mm.value.trim() || null}).eq("id", mm.dataset.memberMatch);
+            afterMemberChange(r.error ? "Not saved: " + r.error.message : "Other spellings saved.", !!r.error); return; }
+  const s = e.target.closest("[data-role-for]");
+  if (s && s.dataset.roleFor) { const r = await state.sb.from("people").update({role:s.value}).eq("email", s.dataset.roleFor);
+           renderPeople(r.error ? "Not changed: " + r.error.message : `${s.dataset.roleFor} is now ${ROLES[s.value]}.`, !!r.error); }
+});
+document.addEventListener("submit", async e => {
+  const f = e.target;
+  const stop = () => e.preventDefault();
+  if (f.email) state.lastEmail = f.email.value.trim();
+  if (f.id==="signin") { stop();
+    const {error} = await state.sb.auth.signInWithPassword({email: f.email.value.trim(), password: f.password.value});
+    if (error) renderAccount(/confirm/i.test(error.message) ? "This account's email isn't confirmed yet. Ask an AIGPI admin to check the Supabase sign-in settings." : "That email and password didn't match.", true);
+    else { state.mode = null; state.acctOpen = false; checkUser(); }
+  } else if (f.id==="create") { stop();
+    state.pendingName = f.name.value.trim();
+    const {data, error} = await state.sb.auth.signUp({email: f.email.value.trim(), password: f.password.value, options:{data:{name: state.pendingName}}});
+    if (error) renderAccount("Couldn't create the account: " + error.message, true);
+    else if (!data.session) renderAccount("Account created, but it needs email confirmation first. Ask an AIGPI admin to turn off \"Confirm email\" in Supabase.", true);
+    else { state.mode = null; checkUser(); }
+  } else if (f.id==="forgot") { stop();
+    state.pendingEmail = f.email.value.trim();
+    const {error} = await state.sb.auth.signInWithOtp({email: state.pendingEmail, options:{shouldCreateUser:false, emailRedirectTo: location.origin + location.pathname}});
+    if (error) renderAccount("Couldn't send the code: " + error.message, true); else { state.mode = "code"; renderAccount(); }
+  } else if (f.id==="code") { stop();
+    const {error} = await state.sb.auth.verifyOtp({email: state.pendingEmail, token: f.code.value.trim(), type: "email"});
+    if (error) renderAccount("That code didn't work: " + error.message, true); else { state.mode = "newpw"; checkUser(); }
+  } else if (f.id==="newpw") { stop();
+    const {error} = await state.sb.auth.updateUser({password: f.password.value});
+    if (error) renderAccount("Password not changed: " + error.message, true); else { state.mode = null; checkUser(); renderAccount("Password saved."); }
+  } else if (f.id==="request") { stop();
+    const {error} = await state.sb.from("access_requests").insert({name: f.name.value.trim(), requested_role: f.role.value});
+    if (error) renderAccount("Request not sent: " + error.message, true); else checkUser();
+  } else if (f.id==="alert-prefs") { stop(); saveAlertPrefs(f);
+  } else if (f.id==="add-member") { stop();
+    const name = f.name.value.trim().replace(/\s+/g," ");
+    const {error} = await state.sb.from("maic_members").insert({name, match_names: f.match.value.trim() || null});
+    afterMemberChange(error ? (/duplicate|unique/i.test(error.message) ? `${name} is already on the list.` : "Not added: " + error.message) : `Added ${name}.`, !!error);
+  } else if (f.classList.contains("review")) { e.preventDefault(); saveReview(f); }
+  else if (f.classList.contains("maic-note")) { e.preventDefault(); addMaicNote(f); }
+});
+document.addEventListener("toggle", e => {
+  const d = e.target; if (!(d instanceof HTMLDetailsElement) || !d.open) return;
+  const form = d.querySelector(".review[data-key]"); if (form) loadNotes(form);
+}, true);
+document.getElementById("session").addEventListener("change", e => {
+  state.session = e.target.value; store.set("bw-session", state.session); state.shown = 60; state.tag = ""; load(); });
+document.getElementById("tag").addEventListener("change", e => { state.tag = e.target.value; state.shown = 60; render(); });
+document.getElementById("q").addEventListener("input", e => {
+  const was = searching(); state.q = e.target.value; state.shown = 60;
+  // A new search looks through every bill; tabs then narrow the matches. Clearing it returns to your tab.
+  if (!was && searching()) { state.preSearchView = state.view; state.view = "all"; }
+  else if (was && !searching() && state.preSearchView) { state.view = state.preSearchView; state.preSearchView = null; }
+  render();
+});
+let lastLoad = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState==="visible" && Date.now() - lastLoad > 30*60*1000) { lastLoad = Date.now(); load(); }
+});
+document.getElementById("filters-btn").addEventListener("click", e => {
+  const f = document.getElementById("filters"); f.hidden = !f.hidden;
+  e.currentTarget.setAttribute("aria-expanded", String(!f.hidden));
+  if (!f.hidden) document.getElementById("session").focus();
+});
+// Close an open menu when you click elsewhere or press Escape.
+document.addEventListener("click", e => {
+  for (const d of document.querySelectorAll("details.acct[open], details.menu[open]"))
+    if (document.contains(e.target) && !d.contains(e.target)) { d.open = false; if (d.id==="acct") state.acctOpen = false; }
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  for (const d of document.querySelectorAll("details.acct[open], details.menu[open]")) { d.open = false; d.querySelector("summary").focus(); }
+});
+document.getElementById("more").addEventListener("click", () => { state.shown += 60; render(); });
+window.addEventListener("pagehide", () => { if (state.feed) store.set("bw-last-visit-"+state.session, state.feed.generated); });
+
+if (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) {
+  // Arrived from an emailed sign-in or reset link: go straight to choosing a password.
+  if (/type=(magiclink|recovery)/.test(location.hash)) state.mode = "newpw";
+  state.sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  state.sb.auth.onAuthStateChange((ev) => { if (ev==="SIGNED_OUT") checkUser(); });
+  renderAccount();
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+// Links from notifications: ?q=HB7 opens that bill's search; ?alerts=1 opens the Alerts list.
+{ const q = new URLSearchParams(location.search).get("q");
+  if (q) { state.q = q.slice(0, 60); document.getElementById("q").value = state.q; state.view = "all"; } }
+Promise.all([load(), loadMembers()]).then(() => { render(); if (state.sb) checkUser(); });
+</script>
+</body>
+</html>

@@ -611,6 +611,133 @@ def check_access_requests(cfg):
     return count
 
 
+# ---------- app alerts (Web Push) ----------
+# Each change event belongs to one alert group. People choose groups and which bills in the app.
+ALERT_GROUPS = {"flagged": "flagged", "gap": "consultation", "consultation_removed": "consultation",
+                "hearing": "hearing", "introduced": "moves", "status_change": "moves", "amended": "moves",
+                "new_text": "moves", "fiscal": "moves", "amendment": "moves", "aigpi_confirmed": "aigpi"}
+DEFAULT_PREFS = {"watchlist": True, "members": ["*"], "flagged": False,
+                 "kinds": ["flagged", "consultation", "hearing", "moves", "aigpi"]}
+
+
+def _admin_rest(cfg):
+    """Supabase REST with the SECRET key (GitHub secret SUPABASE_SECRET_KEY). Never used by the app."""
+    rc = cfg.get("review") or {}
+    key = os.environ.get("SUPABASE_SECRET_KEY")
+    if not rc.get("supabase_url") or not key:
+        return None
+    s = requests.Session()
+    s.headers.update({"apikey": key, "Content-Type": "application/json"})
+    if not key.startswith("sb_"):
+        s.headers["Authorization"] = f"Bearer {key}"
+    base = rc["supabase_url"].rstrip("/") + "/rest/v1/"
+    def get(table, select="*"):
+        r = s.get(base + table, params={"select": select, "limit": "100000"}, timeout=30)
+        r.raise_for_status()
+        return r.json()
+    def delete(table, **eq):
+        s.delete(base + table, params={k: f"eq.{v}" for k, v in eq.items()}, timeout=30)
+    return get, delete
+
+
+def plan_alerts(changes, people, prefs, watch, member_roles):
+    """Decide who hears about what. changes: {key: {"label","title","tribal","groups":set,"details":[]}}.
+    Returns {user_id: [change, ...]}. Kept separate from sending so it can be tested."""
+    out = {}
+    for uid in people:
+        p = {**DEFAULT_PREFS, **(prefs.get(uid) or {})}
+        kinds, members = set(p.get("kinds") or []), set(p.get("members") or [])
+        for key, ch in changes.items():
+            if not (ch["groups"] & kinds):
+                continue
+            mine = member_roles(key)
+            in_scope = ((p.get("watchlist") and key in watch)
+                        or (members and any(("*" in members) or (m in members) for m in mine))
+                        or (p.get("flagged") and ch["tribal"] in ("likely", "possible")))
+            if in_scope:
+                out.setdefault(uid, []).append(ch)
+    return out
+
+
+def alert_messages(items, app_url):
+    """Turn one person's changes into at most three notifications, or one summary."""
+    app_url = (app_url or "").rstrip("/") + "/"
+    if len(items) <= 3:
+        return [{"title": f"{c['label']}: {c['title'][:70]}", "body": "; ".join(c["details"])[:220],
+                 "url": app_url + "?q=" + c["label"].replace(" ", ""), "tag": c["key"]} for c in items]
+    labels = ", ".join(c["label"] for c in items[:6]) + (" and more" if len(items) > 6 else "")
+    return [{"title": f"Bill Watch: {len(items)} bills changed", "body": labels,
+             "url": app_url + "?alerts=1", "tag": "billwatch-summary"}]
+
+
+def send_app_alerts(cfg, db=None):
+    """After each update, notify people's phones and computers about the changes they follow."""
+    import webpush
+    ac = cfg.get("alerts") or {}
+    vapid_pub, vapid_priv = ac.get("vapid_public_key"), os.environ.get("VAPID_PRIVATE_KEY")
+    rest = _admin_rest(cfg)
+    if not (ac.get("enabled", True) and vapid_pub and vapid_priv and rest):
+        print("App alerts: not set up (needs alerts.vapid_public_key, VAPID_PRIVATE_KEY and SUPABASE_SECRET_KEY)")
+        return 0
+    own = db is None
+    db = db or connect(cfg)
+    try:
+        last = meta_get(db, "alerts_last_event")
+        top = db.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
+        if last is None:            # first run: start from now instead of alerting on history
+            meta_set(db, "alerts_last_event", str(top)); db.commit()
+            print("App alerts: starting point recorded; alerts begin with the next change")
+            return 0
+        rows = db.execute("""SELECT e.id, e.item_key, e.kind, e.detail, i.bill_number, i.lc, i.title,
+                                    i.sponsor, i.requester, i.by_request_of, a.tribal
+                             FROM events e JOIN items i ON i.key = e.item_key LEFT JOIN analysis a ON a.key = e.item_key
+                             WHERE e.id > ? AND COALESCE(e.digested,'') != 'baseline' ORDER BY e.id""",
+                          (int(last),)).fetchall()
+        changes, recs = {}, {}
+        for r in rows:
+            g = ALERT_GROUPS.get(r["kind"])
+            if not g:
+                continue
+            ch = changes.setdefault(r["item_key"], {"key": r["item_key"], "label": r["bill_number"] or r["lc"],
+                                                     "title": r["title"] or "", "tribal": r["tribal"] or "none",
+                                                     "groups": set(), "details": []})
+            ch["groups"].add(g)
+            if r["detail"] not in ch["details"]:
+                ch["details"].append(r["detail"])
+            recs[r["item_key"]] = {"sponsor": r["sponsor"], "requester": r["requester"], "by_request_of": r["by_request_of"]}
+        if not changes:
+            meta_set(db, "alerts_last_event", str(top)); db.commit()
+            print("App alerts: no changes to send"); return 0
+        get, delete = rest
+        subs = get("push_subscriptions", "endpoint,user_id,p256dh,auth")
+        people = {p["user_id"] for p in get("people", "user_id,role") if p.get("user_id") and p.get("role")}
+        prefs = {p["user_id"]: p for p in get("alert_prefs", "user_id,watchlist,members,flagged,kinds")}
+        watch = {w["item_key"] for w in get("maic_watch", "item_key")}
+        global MAIC_MEMBERS
+        MAIC_MEMBERS = load_maic_members(cfg)
+        roles_for = lambda key: [m["member"] for m in maic_member_roles(recs.get(key, {}))]
+        plan = plan_alerts(changes, {s["user_id"] for s in subs} & people, prefs, watch, roles_for)
+        session, sent, gone = requests.Session(), 0, 0
+        contact = ac.get("contact") or "mailto:billwatch@umontana.edu"
+        app_url = (cfg.get("push") or {}).get("app_url") or ac.get("app_url")
+        for s in subs:
+            for msg in alert_messages(plan.get(s["user_id"], []), app_url):
+                try:
+                    code = webpush.send(session, s, msg, vapid_priv, vapid_pub, contact)
+                except (requests.RequestException, ValueError):
+                    code = 0
+                if code in (404, 410):     # the device turned alerts off or was reset
+                    delete("push_subscriptions", endpoint=s["endpoint"]); gone += 1; break
+                sent += code in (200, 201, 202)
+        meta_set(db, "alerts_last_event", str(top)); db.commit()
+        # Counts only: Actions logs are public, so never print who or which device.
+        print(f"App alerts: {sent} sent to {len(plan)} people; {gone} old devices removed")
+        return sent
+    finally:
+        if own:
+            db.close()
+
+
 def pull_reviews(cfg):
     rc = cfg.get("review") or {}
     if not rc.get("supabase_url") or not rc.get("supabase_anon_key"):
@@ -723,7 +850,7 @@ def item_record(db, key, full=True):
     fis = [d for d in docs if d["kind"] == "fiscal"]
     rec["text_url"] = txt[-1]["url"] if txt else None
     rec["fiscal_url"] = fis[-1]["url"] if fis else None
-    evs = db.execute("SELECT ts, detail, priority FROM events WHERE item_key=? ORDER BY id DESC LIMIT 8",
+    evs = db.execute("SELECT ts, kind, detail, priority FROM events WHERE item_key=? ORDER BY id DESC LIMIT 8",
                      (key,)).fetchall()
     rec["updated"] = evs[0]["ts"] if evs else it["last_changed"]
     if not full:
@@ -738,7 +865,7 @@ def item_record(db, key, full=True):
         "changes": [dict(jl(c["summary"], {}), created=c["created"]) for c in db.execute(
             "SELECT summary, created FROM changes WHERE key=? ORDER BY id DESC LIMIT 3", (key,))],
         "history": jl(it["history"])[-6:],
-        "events": [{"ts": e["ts"], "detail": e["detail"], "priority": e["priority"] or 0} for e in evs],
+        "events": [{"ts": e["ts"], "kind": e["kind"], "detail": e["detail"], "priority": e["priority"] or 0} for e in evs],
         "hearings": jl((db.execute("SELECT hearings FROM calendar WHERE key=?", (key,)).fetchone() or {"hearings": "[]"})["hearings"]),
     })
     return rec
@@ -775,6 +902,7 @@ def export_feed(cfg):
     (site / "config.js").write_text(
         "window.BILLWATCH = " + json.dumps({
             "supabaseUrl": rc.get("supabase_url"), "supabaseAnonKey": rc.get("supabase_anon_key"),
+            "vapidPublicKey": (cfg.get("alerts") or {}).get("vapid_public_key"),
             "currentSession": str(cfg["legmt"].get("current_session_id", 3))}) + ";\n", encoding="utf-8")
     sessions = []
     sids = [r["session_id"] for r in db.execute("SELECT DISTINCT session_id FROM items")]
@@ -1036,6 +1164,10 @@ def run(cfg, send=False):
     pull_reviews(cfg)
     check_access_requests(cfg)
     digest(cfg, send)
+    try:
+        send_app_alerts(cfg)
+    except Exception as e:  # noqa: BLE001 - alerts must never stop the data update
+        print(f"App alerts: skipped ({type(e).__name__})")
     export_feed(cfg)
 
 
@@ -1052,6 +1184,8 @@ def main():
     p.add_argument("--no-alerts", action="store_true")
     sub.add_parser("reviews")
     sub.add_parser("requests")
+    sub.add_parser("alerts")
+    sub.add_parser("vapid-keys")
     p = sub.add_parser("screen"); p.add_argument("--session")
     p = sub.add_parser("digest"); p.add_argument("--send", action="store_true")
     sub.add_parser("feed")
@@ -1082,6 +1216,14 @@ def main():
             pull_reviews(cfg)
         elif a.cmd == "requests":
             check_access_requests(cfg)
+        elif a.cmd == "alerts":
+            send_app_alerts(cfg)
+        elif a.cmd == "vapid-keys":
+            import webpush
+            pub, priv = webpush.new_vapid_keys()
+            print("Public key (put in config.yaml under alerts: vapid_public_key):\n  " + pub)
+            print("Private key (GitHub → Settings → Secrets → Actions → New secret named VAPID_PRIVATE_KEY).\n"
+                  "Keep it secret; don't paste it anywhere else:\n  " + priv)
         elif a.cmd == "screen":
             rescreen(cfg, a.session)
         elif a.cmd == "digest":

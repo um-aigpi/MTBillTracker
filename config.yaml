@@ -252,6 +252,19 @@ email:
     - you@example.org
   subject_prefix: "[AIGPI Bill Watch]"
 
+
+# Push notifications via ntfy (free app for iOS/Android: https://ntfy.sh).
+# Anyone who knows the topic name can subscribe, so make it long and random.
+# App alerts: notifications on phones and computers for signed-in people (Web Push).
+# 1. On your computer run:  python billwatch.py vapid-keys
+# 2. Put the PUBLIC key below. Put the PRIVATE key in GitHub → Settings → Secrets → Actions
+#    as VAPID_PRIVATE_KEY, and your Supabase secret key (Project settings → API keys →
+#    Secret keys) as SUPABASE_SECRET_KEY. Never put either secret in this file.
+alerts:
+  enabled: true
+  vapid_public_key: BNUbuqRpFDHu11NNJei8cPrsBlfpbjwfIrkdxI7KdSjJX70s_G96emt5a1rUCEsnevnCNCT5fle5Tv4C0YLOgeA
+  contact: mailto:billwatch@umontana.edu   # shown to push services if they need to reach you
+
 # Push notifications via ntfy (free app for iOS/Android: https://ntfy.sh).
 # Anyone who knows the topic name can subscribe, so make it long and random.
 push:

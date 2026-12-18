@@ -30,7 +30,7 @@ Screens every Montana LC draft and bill for **tribal interests** and **tribal co
 1. Create a repository and upload this folder, including the hidden `.github` folder and `data/billwatch.db`.
 2. **Settings → Actions → General → Workflow permissions:** Read and write.
 3. **Settings → Pages:** deploy from branch `main`, folder `/docs`. The app is at `https://<user>.github.io/<repo>/`.
-4. **Settings → Secrets and variables → Actions:** add `BILLWATCH_NTFY_TOPIC` (a long random name) for push alerts. `LEGISCAN_API_KEY` is optional now.
+4. **Settings → Secrets and variables → Actions:** add `SUPABASE_SECRET_KEY` and `VAPID_PRIVATE_KEY` for app alerts (see **App alerts** below). `LEGISCAN_API_KEY` is optional now.
 5. **Actions → Bill Watch → Run workflow → run.** The first run loads all current drafts as a baseline (no alert flood) and fetches posted text, up to 600 items per run; the rest come in on the next runs.
 
 ### 2. Past sessions (1999 to 2025)
@@ -69,7 +69,22 @@ People sign in with email and password, so everyday sign-in sends no email and i
 List MAIC members and MAIC priority areas under `maic:` in `config.yaml`. The MAIC tab shows bills those members sponsor or requested, bills matching the priorities, and the MAIC watchlist. Pathways stays separate: it is the shared MAIC and tribal leaders' policy lens.
 
 ### 4. Phones
-Open the app URL and choose **Add to Home Screen**. (Push alerts are turned off for now.)
+Open the app URL and choose **Add to Home Screen**.
+
+### 5. App alerts (notifications)
+Signed-in people with approved access can get a notification on their phone or computer when a bill they follow changes. They turn it on and choose what to hear about under their name → **Alerts**. The same choices drive an **Alerts** list in the app, so a dismissed notification isn't lost.
+
+One-time setup:
+1. In Supabase → SQL Editor, run `supabase/upgrade-v7.sql`.
+2. On your computer, in the project folder: `pip install -r requirements.txt`, then `python billwatch.py vapid-keys`. It prints two keys.
+3. Put the **public** key in `config.yaml` under `alerts: vapid_public_key:` and commit it.
+4. In GitHub → Settings → Secrets and variables → Actions, add:
+   - `VAPID_PRIVATE_KEY`: the **private** key from step 2.
+   - `SUPABASE_SECRET_KEY`: Supabase → Project settings → API keys → **Secret keys** (starts with `sb_secret_`).
+   Never put either secret in `config.yaml`, the app, or a chat. If one leaks, make new ones (people then turn alerts on again).
+5. Run the **Bill Watch** workflow. The first run records a starting point; alerts begin with the next change.
+
+Notifications go out after each 4-hour update. Three or fewer changed bills arrive as one notification each; more arrive as one summary that opens the Alerts list. On iPhone and iPad, people must first add Bill Watch to the Home Screen. Notifications show only public information (bill number, title, what changed), never private notes. Signing out turns alerts off on that device, and removing someone's access stops their alerts.
 
 ## On your own computer
 ```

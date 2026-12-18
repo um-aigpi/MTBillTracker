@@ -30,6 +30,7 @@ Every 4 hours `.github/workflows/billwatch.yml` runs `python billwatch.py run`. 
 | File | Purpose |
 |---|---|
 | `billwatch.py` | The pipeline and its command line. Commands: `init`, `sync`, `backfill`, `ingest-csv`, `reviews`, `requests`, `screen`, `digest`, `feed`, `report`, `serve`, `run`. It owns the SQLite schema and migrations, stores document text zlib-compressed (`pack` and `unpack`), records changes between versions, matches MAIC members by name (`maic_member_roles`), and exports the feed (`export_feed`, `slim`). `check_access_requests` gets the number of waiting requests from Supabase and manages the GitHub issue. Email and push alerts are still in the code but are turned off in config. |
+| `webpush.py` | Sends app alerts with the Web Push standards (RFC 8291 encryption, RFC 8292 VAPID), using only the `cryptography` package. Also makes the VAPID key pair (`python billwatch.py vapid-keys`). |
 | `analysis.py` | The screening logic. `Analyzer.analyze()` returns a result with these parts: tribal-interest level and score, signals, consultation finding (present, notice only, absent, unknown) with the quoted evidence, MCA sections, Pathways tags, MAIC priority tags, and the `gap` flag. `clean_text` strips line numbers from the official text. `compare_versions` and `compare_fiscal` produce the "What changed" summaries. |
 | `legmt.py` | Client for the Bill Explorer backend. It reads current sessions through `/bills/v1` and `/docs/v1`, and past sessions back to 1999 through `/archive/v1`. It also builds explorer links and pulls text out of PDFs (`pdf_to_text`). |
 | `config.yaml` | Everything you edit without touching code. It holds the session id, per-run limits, tribal-interest term lists, consultation terms, Pathways, the MAIC members and priorities, Supabase URL and publishable key, `notify_github` (the admins to assign on sign-up issues), `app_url`, and the email and push settings (off). |
@@ -72,7 +73,7 @@ Tables in `billwatch.db`:
 | `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, Pathways, All bills) shown in three labeled groups (`TAB_GROUPS`), search, a Filters panel (session and topic), an account menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
 | `faq.html` | FAQ and glossary for tribal legislators, MAIC, AIGPI and the public. |
 | `participate.html` | "Watch and take part": three steps (find the hearing, watch live, speak up) linking to the Legislature's official sites, plus testimony tips and a Share button. Bill links open it as `participate.html?bill=HB%20101&title=…&link=…` so the page names that bill. It only accepts a `link` that points to bills.legmt.gov. |
-| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v22`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
+| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v24`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
 | `manifest.webmanifest` | App name, colors and icons for installing to the home screen. |
 | `brand/`, `icons/` | AIGPI logo, emblem, and app icons. |
 | `legislators.json` | Generated each sync: legislators' names as Bill Explorer spells them, used to suggest names when an admin adds a MAIC member. |
@@ -88,6 +89,7 @@ Tables in `billwatch.db`:
 | `upgrade-v2.sql` | Adds roles: the `people` table (admin, reviewer, maic), seeds the first admin, and adds `maic_watch` and `maic_notes` (public or private) with row-level security, plus `keep_an_admin` so the last admin can't be removed. |
 | `upgrade-v3.sql` | Password sign-in. Binds `people` to `auth.users` by `user_id`. Adds `my_role()` and the `access_requests` table, `approve_request()`, and `pending_access_requests()`, which returns only a count, for the GitHub notice. |
 
+| `upgrade-v7.sql` | App alerts: `alert_prefs` (each person's choices) and `push_subscriptions` (their devices), each readable and changeable only by its owner; `register_push()` adds a device for approved people only; removing someone from `people` removes their alerts. |
 | `upgrade-v6.sql` | The advocate (view only) role: `is_advocate()`, read access to the MAIC watchlist, AIGPI internal notes, and review history; approvals allow it. Advocates pass no write policy. |
 | `upgrade-v5.sql` | The MAIC member list (`maic_members`): anyone can read it, only admins can change it. Seeded with the 2027 members. |
 | `upgrade-v4.sql` | Security hardening: records the one-time email linking as done, so unverified accounts are never linked by email; stops an approval from moving an existing person's access to a different account; adds size limits on notes and requests. |
@@ -101,6 +103,7 @@ Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `is_advo
 | File | Purpose |
 |---|---|
 | `test_offline.py` | End-to-end test against a fake Bill Explorer: sync, screening, consultation removed by amendment, fiscal changes, MAIC member and priority matching, the all-bills feed, and a 2019 archive session. Run with `python tests/test_offline.py`; it needs no network. |
+| `test_alerts.py` | Alerts: who gets what, message shape, and the whole send step against a fake Supabase and push service (real encryption). Run with `python tests/test_alerts.py`. |
 | `sample_hb21.txt` | Sample bill text used by the test. |
 
 ## Common changes
@@ -125,3 +128,11 @@ Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `is_advo
 - **Bill text links** add `?open_tab=bill` (bills and past sessions) or `?open_tab=lctext` (drafts) to the Bill Explorer address, which opens that tab (`textTabUrl`).
 - **Exports** are built in the browser from what the signed-in person can already see: the current tab with its topic, search, and member filters. "Download spreadsheet" writes a CSV, with cells that start with `=`, `+`, `-`, or `@` prefixed so spreadsheets don't run them as formulas. "Print or save as PDF" fills `#print-area` and prints it; it stops at 400 bills. AIGPI internal notes are fetched only for reviewers at export time.
 - **Long tables**: Supabase returns at most 1,000 rows per request, so `fetchAll` reads reviews, notes, and the watchlist a page at a time.
+
+## App alerts
+
+1. Every change is an `events` row with a `kind`. `ALERT_GROUPS` (in both `billwatch.py` and `index.html`) puts each kind in one of five groups: flagged, consultation, hearing, moves, aigpi.
+2. After each update, `send_app_alerts` reads the events since the last run (`meta.alerts_last_event`), then reads devices, people, alert choices, and the MAIC watchlist from Supabase with `SUPABASE_SECRET_KEY`, which bypasses row-level security and lives only in GitHub secrets.
+3. `plan_alerts` decides who hears about what: a change is sent when its group is one the person ticked **and** the bill is on the watchlist, is by a MAIC member they chose, or is flagged (if they chose flagged bills). Only people with an approved role get alerts.
+4. `alert_messages` makes up to three notifications per person, or one summary; `webpush.send` encrypts and sends each. Devices the push service reports gone (404/410) are deleted. Logs print counts only, because Actions logs are public.
+5. `sw.js` shows the notification and opens the link on tap; it only ever opens a page inside Bill Watch. The app's Alerts list (`recentAlerts`) applies the same rules to the last 14 days of the feed.
