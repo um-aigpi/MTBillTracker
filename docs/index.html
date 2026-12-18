@@ -46,6 +46,10 @@ a{color:var(--river)}
 .alert-list{list-style:none;padding:0;margin:.3rem 0}.alert-list li{padding:.45rem 0;border-top:1px solid var(--rule)}
 .alert-list .hist{display:block;font-size:.85rem}
 .alert-list button.link{text-align:left}
+.commit ul{padding-left:1.1rem;margin:.3rem 0}.commit li{margin:.3rem 0}
+.commit{border-left:4px solid var(--copper);background:var(--paper);padding:.3rem .7rem;margin:.4rem 0;font-size:.88rem;color:var(--ink)}
+.account .commit input[type=checkbox]{min-height:0;height:1.15rem;width:1.15rem;padding:0;flex:none}
+.commit label.opt{display:flex;gap:.5rem;align-items:center;min-height:44px;color:var(--ink);font-weight:600}
 .alert-choices{margin:.6rem 0 1rem}.alert-choices>summary::before{content:"";width:.45rem;height:.45rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:.6rem}.alert-choices[open]>summary::before{transform:rotate(45deg)}.alert-choices>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .alert-list .new{margin-left:.4rem;background:var(--river);color:var(--paper);border-radius:999px;padding:0 .45rem;font-size:.75rem}
 .members-admin label.opt{display:flex;gap:.5rem;align-items:center;min-height:44px}
@@ -289,7 +293,7 @@ footer p{margin:0;flex:1 1 16rem}
   </main>
   <footer>
     <img src="brand/emblem-64.png" alt="" width="34" height="56">
-    <p>Bill Watch is a project of the <a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">American Indian Governance and Policy Institute</a>, University of Montana. Screening results are automated leads; AIGPI-reviewed items are marked. <a href="faq.html">FAQ and glossary</a> · <a href="participate.html">Watch and take part</a> · <a href="faq.html#accessibility">Accessibility</a>.</p>
+    <p>Bill Watch is a project of the <a href="https://www.umt.edu/american-indian-governance-policy-institute/" target="_blank" rel="noopener">American Indian Governance and Policy Institute</a>, University of Montana. Screening results are automated leads; AIGPI-reviewed items are marked. <a href="faq.html">FAQ and glossary</a> · <a href="participate.html">Watch and take part</a> · <a href="faq.html#respect">Using Bill Watch with respect</a> · <a href="faq.html#accessibility">Accessibility</a>.</p>
   </footer>
 </div>
 <section id="print-area" aria-hidden="true"></section>
@@ -710,6 +714,7 @@ function announce(text){ const a = document.getElementById("announce"); a.textCo
 
 /* ---------- sign-in: email and password; an admin approves access ---------- */
 const ASKABLE = {maic:"MAIC member", advocate:"Advocate (view only)", reviewer:"AIGPI reviewer"};
+const ASK_FIRST = Object.keys(ASKABLE)[0];
 function renderAccount(msg, isErr){
   const outer = document.getElementById("account");
   if (!state.sb) { outer.innerHTML = ""; return; }
@@ -739,9 +744,21 @@ function renderAccount(msg, isErr){
     else if (state.myRequest) what = `Your request for ${esc(ASKABLE[state.myRequest.requested_role])} access is waiting for an AIGPI admin. ${link("withdraw","Withdraw")}`;
     else what = `</p><form id="request">
         ${field("name","Your name","text",`autocomplete="name" required value="${esc(state.pendingName||"")}"`)}
-        <label><span class="sr">Access you need</span><select name="role">
+        <label class="fld"><span>Access you need</span><select name="role">
           ${Object.entries(ASKABLE).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label>
-        <button type="submit" class="btn primary">Request access</button></form><p class="hist">An AIGPI admin approves each request.`;
+        <div class="commit" id="adv-commit" ${ASK_FIRST==="advocate"?"":"hidden"}>
+          <p><strong>Advocate pledge</strong></p>
+          <p>I understand that Tribal Nations are sovereign governments with the inherent right to govern their lands, citizens, and data. As a Bill Watch Advocate, I will:</p>
+          <ul>
+            <li><strong>Follow Tribal leadership.</strong> I won't speak for a Tribal Nation or present my views as their position unless designated by the Tribal government to do so.</li>
+            <li><strong>Tell the story accurately and with respect.</strong> I'll highlight Tribal strengths and solutions, not only deficits.</li>
+            <li><strong>Check before I share.</strong> I'll confirm bill text with the official source and won't present an automated flag as a Tribe's or AIGPI's position.</li>
+            <li><strong>Protect what isn't mine.</strong> I won't share Tribal stories, cultural knowledge, or non-public information without permission, or put it into AI tools.</li>
+          </ul>
+          <p><a href="faq.html#advocates" target="_blank" rel="noopener">About the pledge and the CARE Principles</a></p>
+          <label class="opt"><input type="checkbox" name="agree" ${ASK_FIRST==="advocate"?"required":""}> I agree to the Advocate pledge</label>
+        </div>
+        <button type="submit" class="btn primary">Request access</button></form><p class="hist">An AIGPI admin approves each request. Everyone using Bill Watch is asked to <a href="faq.html#respect" target="_blank" rel="noopener">use it with respect</a>.`;
     box.innerHTML = `<p>Signed in as ${esc(state.user.email)}</p><p>${what}</p><p>${link("set-pw","Set password")} · ${link("signout","Sign out")}</p>${note}`;
   } else if (state.mode==="code") {
     box.innerHTML = `<form id="code">${field("code","Code from email","text",'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required')}
@@ -811,7 +828,7 @@ async function renderPeople(msg, isErr){
     <h3>Waiting for approval (${reqs.length})</h3>
     ${reqs.length ? `<p class="hist">Approve only people you know asked for access. Bill Watch doesn't verify email addresses, so anyone could type in someone else's. If you're not sure, check with the person directly (by phone or a known email) before approving.</p>
       <table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
-      ${reqs.map(r=>`<tr><td>${esc(r.name||"")}</td><td>${esc(r.email)} <span class="hist">${esc(when(r.created_at))}</span></td>
+      ${reqs.map(r=>`<tr><td>${esc(r.name||"")}${r.requested_role==="advocate"?`<br><span class="hist">${r.commitment_agreed?"Agreed to the Advocate pledge":"Hasn't agreed to the Advocate pledge"}</span>`:""}</td><td>${esc(r.email)} <span class="hist">${esc(when(r.created_at))}</span></td>
         <td>${roleSel(`data-approve-role="${esc(r.user_id)}" aria-label="Access for ${esc(r.email)}"`, r.requested_role)}</td>
         <td><button type="button" class="btn primary" data-approve="${esc(r.user_id)}" data-email="${esc(r.email)}">Approve</button>
             <button type="button" class="link" data-decline="${esc(r.user_id)}" data-email="${esc(r.email)}">Decline</button></td></tr>`).join("")}
@@ -1168,6 +1185,9 @@ document.addEventListener("click", async e => {
             renderPeople(r.error ? "Not removed: " + r.error.message : `Removed ${rp.dataset.removePerson}.`, !!r.error); }
 });
 document.addEventListener("change", async e => {
+  if (e.target.name==="role" && e.target.closest("#request")) {
+    const adv = e.target.value==="advocate", box = document.getElementById("adv-commit");
+    box.hidden = !adv; box.querySelector('input[name="agree"]').required = adv; return; }
   if (e.target.id==="member") { state.member = e.target.value; state.shown = 60; render(); return; }
   const ma = e.target.closest("[data-member-active]");
   if (ma) { const r = await state.sb.from("maic_members").update({active: ma.checked}).eq("id", ma.dataset.memberActive);
@@ -1204,7 +1224,9 @@ document.addEventListener("submit", async e => {
     const {error} = await state.sb.auth.updateUser({password: f.password.value});
     if (error) renderAccount("Password not changed: " + error.message, true); else { state.mode = null; checkUser(); renderAccount("Password saved."); }
   } else if (f.id==="request") { stop();
-    const {error} = await state.sb.from("access_requests").insert({name: f.name.value.trim(), requested_role: f.role.value});
+    if (f.role.value==="advocate" && !f.agree.checked) { renderAccount("Agree to the Advocate pledge to ask for advocate access.", true); return; }
+    const {error} = await state.sb.from("access_requests").insert({name: f.name.value.trim(), requested_role: f.role.value,
+      commitment_agreed: f.role.value==="advocate" ? f.agree.checked : false});
     if (error) renderAccount("Request not sent: " + error.message, true); else checkUser();
   } else if (f.id==="alert-prefs") { stop(); saveAlertPrefs(f);
   } else if (f.id==="add-member") { stop();

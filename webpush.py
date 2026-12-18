@@ -101,3 +101,11 @@ def send(session, sub: dict, message: dict, private_b64: str, public_b64: str, c
         "TTL": str(ttl), "Urgency": "normal",
         "Authorization": vapid_header(endpoint, private_b64, public_b64, contact)})
     return r.status_code
+
+
+if __name__ == "__main__":
+    # Make a key pair without the rest of Bill Watch:  python webpush.py
+    pub, priv = new_vapid_keys()
+    print("Public key (put in config.yaml under alerts: vapid_public_key):\n  " + pub)
+    print("Private key (GitHub → Settings → Secrets → Actions → New secret named VAPID_PRIVATE_KEY).\n"
+          "Keep it secret; don't paste it anywhere else:\n  " + priv)
