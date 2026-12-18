@@ -44,6 +44,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           BILLWATCH_NTFY_TOPIC: ${{ secrets.BILLWATCH_NTFY_TOPIC }}
           BILLWATCH_NTFY_TOKEN: ${{ secrets.BILLWATCH_NTFY_TOKEN }}
           BILLWATCH_SMTP_PASSWORD: ${{ secrets.BILLWATCH_SMTP_PASSWORD }}
