@@ -241,6 +241,7 @@ review:
   supabase_anon_key: sb_publishable_tadoWH-2iHABjY9hF7v2XA_tkWnUpa_
   notify_github:
     - michaelcassens
+    - kristinalucero
 # Email digest (optional). Leave enabled: false to just write files.
 email:
   enabled: false
