@@ -1,1 +1,1 @@
-window.BILLWATCH = {"supabaseUrl": "https://tpwpggfvyetmkqqrnlwp.supabase.co", "supabaseAnonKey": "sb_publishable_tadoWH-2iHABjY9hF7v2XA_tkWnUpa_", "currentSession": "3"};
+window.BILLWATCH = {"supabaseUrl": "https://tpwpggfvyetmkqqrnlwp.supabase.co", "supabaseAnonKey": "sb_publishable_tadoWH-2iHABjY9hF7v2XA_tkWnUpa_", "vapidPublicKey": "BNUbuqRpFDHu11NNJei8cPrsBlfpbjwfIrkdxI7KdSjJX70s_G96emt5a1rUCEsnevnCNCT5fle5Tv4C0YLOgeA", "currentSession": "3"};
