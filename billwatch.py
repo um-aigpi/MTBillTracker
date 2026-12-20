@@ -646,8 +646,12 @@ def _admin_rest(cfg):
                 why = (r.json() or {}).get("message", "")
             except ValueError:
                 why = ""
-            hint = {401: "the SUPABASE_SECRET_KEY secret was refused: copy the Secret key (sb_secret_...) again",
-                    403: "the key isn't allowed to read this table: use the Secret key, not the publishable key",
+            kind = ("a Secret key" if key.startswith("sb_secret_") else "a publishable key" if key.startswith("sb_publishable_")
+                    else "a legacy key" if key.startswith("eyJ") else "not a Supabase key")
+            hint = {401: f"the SUPABASE_SECRET_KEY secret was refused (it looks like {kind}): copy the Secret key (sb_secret_...) again",
+                    403: (f"the secret holds {kind}; put the Secret key (sb_secret_...) in SUPABASE_SECRET_KEY"
+                          if not key.startswith("sb_secret_") else
+                          "the Secret key is right, but Supabase hasn't given it access to this table: run supabase/upgrade-v9.sql"),
                     404: "the table doesn't exist yet: run supabase/upgrade-v7.sql in Supabase"}.get(r.status_code, "")
             if "does not exist" in why or "Could not find" in why:
                 hint = "the table doesn't exist yet: run supabase/upgrade-v7.sql in Supabase"
