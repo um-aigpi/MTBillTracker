@@ -73,7 +73,7 @@ Tables in `billwatch.db`:
 | `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, Pathways, All bills) shown in three labeled groups (`TAB_GROUPS`), search, a Filters panel (session and topic), an account menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
 | `faq.html` | FAQ and glossary for tribal legislators, MAIC, AIGPI and the public. |
 | `participate.html` | "Watch and take part": three steps (find the hearing, watch live, speak up) linking to the Legislature's official sites, plus testimony tips and a Share button. Bill links open it as `participate.html?bill=HB%20101&title=…&link=…` so the page names that bill. It only accepts a `link` that points to bills.legmt.gov. |
-| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v26`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
+| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v28`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
 | `manifest.webmanifest` | App name, colors and icons for installing to the home screen. |
 | `brand/`, `icons/` | AIGPI logo, emblem, and app icons. |
 | `legislators.json` | Generated each sync: legislators' names as Bill Explorer spells them, used to suggest names when an admin adds a MAIC member. |
@@ -136,4 +136,5 @@ Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `is_advo
 2. After each update, `send_app_alerts` reads the events since the last run (`meta.alerts_last_event`), then reads devices, people, alert choices, and the MAIC watchlist from Supabase with `SUPABASE_SECRET_KEY`, which bypasses row-level security and lives only in GitHub secrets.
 3. `plan_alerts` decides who hears about what: a change is sent when its group is one the person ticked **and** the bill is on the watchlist, is by a MAIC member they chose, or is flagged (if they chose flagged bills). Only people with an approved role get alerts.
 4. `alert_messages` makes up to three notifications per person, or one summary; `webpush.send` encrypts and sends each. Devices the push service reports gone (404/410) are deleted. Logs print counts only, because Actions logs are public.
-5. `sw.js` shows the notification and opens the link on tap; it only ever opens a page inside Bill Watch. The app's Alerts list (`recentAlerts`) applies the same rules to the last 14 days of the feed.
+5. `send_test_alert` (workflow task `test-alert`) sends a test to admins' devices only and logs each failure's status code with a fix.
+6. `sw.js` shows the notification and opens the link on tap; it only ever opens a page inside Bill Watch. The app's Alerts list (`recentAlerts`) applies the same rules to the last 14 days of the feed.

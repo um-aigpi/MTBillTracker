@@ -681,6 +681,51 @@ def alert_messages(items, app_url):
              "url": app_url + "?alerts=1", "tag": "billwatch-summary"}]
 
 
+def send_test_alert(cfg):
+    """Send "Test from Bill Watch" to every device where an ADMIN turned on alerts, right now.
+    Run from GitHub: Actions → Bill Watch → Run workflow → task: test-alert."""
+    import webpush
+    from collections import Counter
+    ac = cfg.get("alerts") or {}
+    vapid_pub, vapid_priv = ac.get("vapid_public_key"), os.environ.get("VAPID_PRIVATE_KEY")
+    rest = _admin_rest(cfg)
+    if not (vapid_pub and vapid_priv and rest):
+        print("Test alert: not set up. Run the normal update first; its 'App alerts:' line says what's missing.")
+        return 0
+    get, delete = rest
+    admins = {p["user_id"] for p in get("people", "user_id,role") if p.get("user_id") and p.get("role") == "admin"}
+    subs = [x for x in get("push_subscriptions", "endpoint,user_id,p256dh,auth") if x["user_id"] in admins]
+    if not subs:
+        print("Test alert: no admin has turned on notifications yet. On your phone: Bill Watch → your name → "
+              "Alerts → Turn on notifications, then run this again.")
+        return 0
+    app_url = ((cfg.get("push") or {}).get("app_url") or ac.get("app_url") or "").rstrip("/") + "/"
+    msg = {"title": "Test from Bill Watch", "body": "Notifications work on this device.",
+           "url": app_url + "?alerts=1", "tag": "billwatch-test"}
+    session, codes = requests.Session(), Counter()
+    for x in subs:
+        try:
+            code = webpush.send(session, x, msg, vapid_priv, vapid_pub, ac.get("contact") or "mailto:billwatch@umontana.edu", ttl=3600)
+        except (requests.RequestException, ValueError):
+            code = 0
+        codes[code] += 1
+        if code in (404, 410):
+            delete("push_subscriptions", endpoint=x["endpoint"])
+    ok = sum(n for c, n in codes.items() if c in (200, 201, 202))
+    print(f"Test alert: sent to {ok} of {len(subs)} admin devices.")
+    hints = {0: "couldn't reach the push service; try again later",
+             400: "the push service rejected the message format",
+             401: "the push service rejected the keys: check that VAPID_PRIVATE_KEY and alerts.vapid_public_key are a matching pair",
+             403: "the device was set up with different keys: on that device, turn notifications off, then on again",
+             404: "the device's subscription expired; it was removed. Turn notifications on again on that device",
+             410: "the device turned notifications off or was reset; it was removed. Turn notifications on again",
+             413: "the message was too large"}
+    for c, n in sorted(codes.items()):
+        if c not in (200, 201, 202):
+            print(f"  {n} device(s) got {c or 'no answer'}: {hints.get(c, 'unexpected answer from the push service')}")
+    return ok
+
+
 def send_app_alerts(cfg, db=None):
     """After each update, notify people's phones and computers about the changes they follow."""
     import webpush
@@ -1211,6 +1256,7 @@ def main():
     sub.add_parser("reviews")
     sub.add_parser("requests")
     sub.add_parser("alerts")
+    sub.add_parser("test-alert")
     sub.add_parser("vapid-keys")
     p = sub.add_parser("screen"); p.add_argument("--session")
     p = sub.add_parser("digest"); p.add_argument("--send", action="store_true")
@@ -1244,6 +1290,11 @@ def main():
             check_access_requests(cfg)
         elif a.cmd == "alerts":
             send_app_alerts(cfg)
+        elif a.cmd == "test-alert":
+            try:
+                send_test_alert(cfg)
+            except RuntimeError as e:
+                print(f"Test alert: {e}")
         elif a.cmd == "vapid-keys":
             import webpush
             pub, priv = webpush.new_vapid_keys()

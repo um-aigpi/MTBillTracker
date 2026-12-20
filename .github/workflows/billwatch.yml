@@ -13,6 +13,7 @@ on:
           - run                    # normal update: drafts, text, reviews, alerts, app feed
           - backfill               # load a past session (set the year below) for retrospective review
           - rescreen               # re-score everything after editing config.yaml
+          - test-alert             # send "Test from Bill Watch" to admins' phones and computers now
       year:
         description: "Year to backfill (odd years, 1999 to 2025)"
         type: string
@@ -53,7 +54,9 @@ jobs:
           YEAR: ${{ github.event.inputs.year || '2025' }}
           EVENT: ${{ github.event_name }}
         run: |
-          if [ "$TASK" = "backfill" ]; then
+          if [ "$TASK" = "test-alert" ]; then
+            python billwatch.py test-alert
+          elif [ "$TASK" = "backfill" ]; then
             python billwatch.py backfill --year "$YEAR" && python billwatch.py feed
           elif [ "$TASK" = "rescreen" ] || { [ "$EVENT" = "push" ] && git diff --name-only HEAD~1 | grep -q config.yaml; }; then
             python billwatch.py screen && python billwatch.py run --send

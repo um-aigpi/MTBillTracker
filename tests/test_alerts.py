@@ -89,6 +89,24 @@ h = posted[0][1]
 check("Encrypted and signed the standard way", h["Content-Encoding"] == "aes128gcm" and h["Authorization"].startswith("vapid t=") and h["Authorization"].endswith("k=" + pub))
 posted.clear()
 check("The same changes are never sent twice", bw.send_app_alerts(cfg, db) == 0 and not posted)
+# --- test notification: admins only, clear report
+DB["people"] = [{"user_id": "u1", "role": "maic"}, {"user_id": "u-admin", "role": "admin"}]
+DB["push_subscriptions"] = [{"endpoint": "https://push.example/ok", "user_id": "u1", "p256dh": dev_pub, "auth": webpush.b64u(os.urandom(16))},
+                            {"endpoint": "https://push.example/admin-phone", "user_id": "u-admin", "p256dh": dev_pub, "auth": webpush.b64u(os.urandom(16))},
+                            {"endpoint": "https://push.example/admin-gone", "user_id": "u-admin", "p256dh": dev_pub, "auth": webpush.b64u(os.urandom(16))}]
+posted.clear(); deleted.clear()
+import io, contextlib
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    n = bw.send_test_alert(cfg)
+log = out.getvalue()
+check("Test alert goes only to admins' devices", n == 1 and {u.rsplit("/",1)[1] for u, _ in posted} == {"admin-phone", "admin-gone"})
+check("Test alert explains a dead device and removes it", "1 device(s) got 410" in log and deleted == [{"endpoint": "eq.https://push.example/admin-gone"}])
+DB["push_subscriptions"] = [s for s in DB["push_subscriptions"] if s["user_id"] != "u-admin"]
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    bw.send_test_alert(cfg)
+check("With no admin device, it says how to turn notifications on", "no admin has turned on notifications" in out.getvalue())
 os.environ.pop("SUPABASE_SECRET_KEY")
 check("Without the secret key it skips quietly", bw.send_app_alerts(cfg, db) == 0)
 sys.exit(0 if ok else 1)

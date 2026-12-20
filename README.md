@@ -83,6 +83,7 @@ One-time setup:
    - `SUPABASE_SECRET_KEY`: Supabase → Project settings → API keys → **Secret keys** (starts with `sb_secret_`).
    Never put either secret in `config.yaml`, the app, or a chat. If one leaks, make new ones (people then turn alerts on again).
 5. Run the **Bill Watch** workflow. The first run records a starting point; alerts begin with the next change.
+6. To check a phone right away, turn on notifications there (Bill Watch → your name → **Alerts**), then run the **Bill Watch** workflow with task **test-alert**. Every admin device with notifications on gets "Test from Bill Watch". If one doesn't, the run's log says why and what to do.
 
 Notifications go out after each 4-hour update. Three or fewer changed bills arrive as one notification each; more arrive as one summary that opens the Alerts list. On iPhone and iPad, people must first add Bill Watch to the Home Screen. Notifications show only public information (bill number, title, what changed), never private notes. Signing out turns alerts off on that device, and removing someone's access stops their alerts.
 
