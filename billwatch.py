@@ -168,7 +168,7 @@ def latest_text(db, key):
     return None, None
 
 
-def screen_item(db, an, key):
+def screen_item(db, an, key, rescreen=False):
     it = db.execute("SELECT * FROM items WHERE key=?", (key,)).fetchone()
     if not it:
         return None
@@ -188,9 +188,13 @@ def screen_item(db, an, key):
     db.execute("UPDATE analysis SET maic_tags=? WHERE key=?", (json.dumps(r["maic_tags"]), key))
     rank = {"none": 0, "possible": 1, "likely": 2}
     if r["tribal"] != "none" and (old is None or rank[r["tribal"]] > rank.get(old["tribal"], 0)):
-        add_event(db, key, "flagged", f"Tribal interests {r['tribal']} ({r['basis']})", 1 if r["tribal"] == "likely" else 0)
+        # A flag from re-screening under new rules isn't a change to the bill, so it's recorded
+        # in the bill's activity but doesn't send alerts or fill the Alerts list.
+        add_event(db, key, "rescreen_flagged" if rescreen else "flagged",
+                  f"Tribal interests {r['tribal']} ({r['basis']}{', after a rules update' if rescreen else ''})",
+                  1 if r["tribal"] == "likely" else 0)
     if r["gap"] and r["basis"] == "full text" and (old is None or not old["gap"] or old["basis"] != "full text"):
-        add_event(db, key, "gap", "Text has no Tribal consultation provision"
+        add_event(db, key, "rescreen_gap" if rescreen else "gap", "Text has no Tribal consultation provision"
                   + (" (notice only)" if r["consultation"] == "notice only" else ""), 1)
     return r
 
@@ -201,10 +205,14 @@ def rescreen(cfg, session=None):
     if session:
         q, args = q + " WHERE session_id=?", (str(session),)
     keys = [r["key"] for r in db.execute(q, args)]
+    before = dict(db.execute("SELECT key, tribal FROM analysis").fetchall())
     for k in keys:
-        screen_item(db, an, k)
+        screen_item(db, an, k, rescreen=True)
     db.commit()
-    print(f"Re-screened {len(keys)} items")
+    after = dict(db.execute("SELECT key, tribal FROM analysis").fetchall())
+    up = sum(1 for k in keys if (before.get(k) or "none") == "none" and after.get(k) in ("likely", "possible"))
+    down = sum(1 for k in keys if before.get(k) in ("likely", "possible") and after.get(k) == "none")
+    print(f"Re-screened {len(keys)} items: {up} newly flagged, {down} no longer flagged")
 
 
 # --------------------------------------------------------------------------- Bill Explorer sync

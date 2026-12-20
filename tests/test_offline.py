@@ -206,6 +206,10 @@ def main():
             [m["member"] for m in bw.maic_member_roles({"requester": "Morigeau, Jacinda (D)"})] == ["Jacinda Morigeau"] and
             [m["member"] for m in bw.maic_member_roles({"sponsor": "Weeks O\u2019Neal, Natalie (D)"})] == ["Natalie O'Neal"] and
             [m["member"] for m in bw.maic_member_roles({"by_request_of": "Fox, Mike (D); Morigeau, Jacinda (D)"})] == ["Jacinda Morigeau"])(bw),
+        "Tribal implications alone flag possible": (lambda bw: (lambda A: A.analyze("Generally revise Medicaid funding laws")["tribal"] == "possible"
+            and A.analyze("Create blue ribbon fishing license")["tribal"] == "possible"
+            and A.analyze("Revise school calendar laws")["tribal"] == "none"
+            and "Tribal implications" in [x["type"] for x in A.analyze("Revise FWP authority for instream flows")["signals"]])(bw.Analyzer(bw.load_config(bw.HERE / "config.yaml"))))(bw),
         "Session list labeled": [x["label"] for x in json.loads((work / "docs" / "sessions.json").read_text())["sessions"]] == ["2027", "2025", "2019"],
     }
     for k, v in checks.items():

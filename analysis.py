@@ -78,6 +78,9 @@ class Analyzer:
         self.direct = [(x, _rx(x)) for x in t["direct_terms"]]
         self.geo = [(x, _rx(x)) for x in t["geography_terms"]]
         self.agency = [(x, _rx(x)) for x in t["agency_program_terms"]]
+        self.t = t
+        self.implications = {area: [(x, _rx(x)) for x in terms]
+                             for area, terms in (t.get("implications") or {}).items()}
         self.subjects = [s.lower() for s in t.get("official_subjects", [])]
         self.law_areas = [(a["label"], [str(c).strip() for c in a["cites"]]) for a in t["amended_law_areas"]]
         self.agency_requesters = [_rx(r) for r in t.get("agency_requesters", [])]
@@ -146,8 +149,26 @@ class Analyzer:
         if g:
             score += self.w["geography"]
             signals.append({"type": "Geography", "detail": g[:8]})
+        # Tribal implications: bills that can affect Tribes without mentioning them.
+        # An area counts if its terms are in the title or subjects, or appear in the text at least
+        # implications_text_hits times (config; 1 = any mention).
+        head = f"{title} {' '.join(subjects or [])}"
+        need = int(self.t.get("implications_text_hits", 1) or 1)
+        imp = {}
+        for area, rules in self.implications.items():
+            found = self._found(rules, head)
+            if not found and body and sum(len(rx.findall(body)) for _, rx in rules) >= need:
+                found = self._found(rules, body)
+            if found:
+                imp[area] = found
+        imp_terms = {w.lower() for found in imp.values() for w in found}
+        if imp:
+            score += self.w.get("implications", 4)
+            signals.append({"type": "Tribal implications",
+                            "detail": [f"{area}: {', '.join(found[:4])}" for area, found in imp.items()]})
         if score > 0:  # the next two only count alongside another signal
-            a = self._found(self.agency, hay)
+            # Don't count a term twice: one already counted as a Tribal implication is skipped here.
+            a = [w for w in self._found(self.agency, hay) if w.lower() not in imp_terms]
             if a:
                 score += self.w["agency_program"]
                 signals.append({"type": "Agency, program, or resource", "detail": a[:6]})

@@ -58,6 +58,7 @@ tribal_interests:
     direct: 10
     law_area: 10
     geography: 4
+    implications: 4        # Tribal implications: enough for "possible" on its own
     agency_program: 3
     agency_requester: 2
 
@@ -153,6 +154,40 @@ tribal_interests:
     - data centers?|mining|oil and gas|pipelines?|transmission lines?|eminent domain
     - hunting|fishing|bison|wildlife|grazing|public lands?|state trust lands?
     - jurisdiction|law enforcement
+
+  # Tribal implications: areas where a bill can affect Tribes even if it never mentions them
+  # (ILS definition). Any match scores weights.implications, so the bill is at least
+  # "possible" and goes to AIGPI for review. Add or remove terms freely; each line is one term
+  # (| means "or", s? means an optional s).
+  # If too many bills get flagged from passing mentions deep in the text, raise this to 2 or 3
+  # (a title or official-subject match always counts).
+  implications_text_hits: 1
+  implications:
+    Treaty rights:
+      - water rights?
+      - instream flows?
+      - hunting
+      - fishing
+      - bison
+    Culture, lands, access:
+      - public lands?
+      - state trust lands?
+      - grazing
+      - burial sites?
+      - mining
+      - pipelines?
+    Ability to govern or serve:
+      - jurisdiction
+      - law enforcement
+      - tax revenue sharing|revenue sharing
+      - funding formulas?
+    Health, safety, welfare:
+      - medicaid
+      - child welfare
+      - elderly
+      - housing authority|housing authorities
+      - household income
+      - corrections
 
   # Requesters that mark a bill as agency-requested (from Requestor / By Request Of)
   agency_requesters:

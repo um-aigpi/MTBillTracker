@@ -73,7 +73,7 @@ Tables in `billwatch.db`:
 | `index.html` | The whole app in one file: the views (Needs attention, Tribal interests, AIGPI tracking, MAIC, Review queue, Pathways, All bills) shown in three labeled groups (`TAB_GROUPS`), search, a Filters panel (session and topic), an account menu, bill details, sign-in (password, create account, forgot-password code), access requests, the People page for admins, the MAIC watchlist and notes, and the review form. It talks to Supabase directly from the browser using the publishable key. Row-level security decides what each role can do. |
 | `faq.html` | FAQ and glossary for tribal legislators, MAIC, AIGPI and the public. |
 | `participate.html` | "Watch and take part": three steps (find the hearing, watch live, speak up) linking to the Legislature's official sites, plus testimony tips and a Share button. Bill links open it as `participate.html?bill=HB%20101&title=…&link=…` so the page names that bill. It only accepts a `link` that points to bills.legmt.gov. |
-| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v28`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
+| `sw.js` | Service worker for offline use and installing to the home screen. **Bump `CACHE` (now `billwatch-v29`) whenever `index.html`, `faq.html` or `participate.html` changes**, so phones load the new version. |
 | `manifest.webmanifest` | App name, colors and icons for installing to the home screen. |
 | `brand/`, `icons/` | AIGPI logo, emblem, and app icons. |
 | `legislators.json` | Generated each sync: legislators' names as Bill Explorer spells them, used to suggest names when an admin adds a MAIC member. |
@@ -138,3 +138,7 @@ Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `is_advo
 4. `alert_messages` makes up to three notifications per person, or one summary; `webpush.send` encrypts and sends each. Devices the push service reports gone (404/410) are deleted. Logs print counts only, because Actions logs are public.
 5. `send_test_alert` (workflow task `test-alert`) sends a test to admins' devices only and logs each failure's status code with a fix.
 6. `sw.js` shows the notification and opens the link on tap; it only ever opens a page inside Bill Watch. The app's Alerts list (`recentAlerts`) applies the same rules to the last 14 days of the feed.
+
+## Tribal implications (screening)
+
+`tribal_interests.implications` in `config.yaml` lists four areas (ILS definition): treaty rights; culture, lands, access; ability to govern or serve; health, safety, welfare. A match in the title or subjects, or at least `implications_text_hits` mentions in the text, adds `weights.implications` (4), so the bill is at least "possible" on its own. A term counted here isn't counted again as an agency/program term. Re-screening after a rules change records new flags as `rescreen_flagged` / `rescreen_gap` events: they show in a bill's activity but don't send alerts or fill the Alerts list, because the bill itself didn't change.
