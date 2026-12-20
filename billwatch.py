@@ -852,10 +852,12 @@ def pull_reviews(cfg):
                    (rv["item_key"], rv.get("tribal_interest"), rv.get("consultation"),
                     int(bool(rv.get("aigpi_tracking"))), rv.get("public_note"), rv.get("reviewer_email"),
                     rv.get("reviewed_version"), rv.get("updated_at")))
-        if rv.get("tribal_interest") == "confirmed" and (not old or old["tribal_interest"] != "confirmed"):
+        tracked = ("confirmed", "indirect")
+        if rv.get("tribal_interest") in tracked and (not old or old["tribal_interest"] not in tracked):
             c = {"no": "no consultation provision", "partial": "partial consultation provision",
                  "yes": "has a consultation provision"}.get(rv.get("consultation"), "consultation not yet assessed")
-            add_event(db, rv["item_key"], "aigpi_confirmed", f"AIGPI confirmed Tribal interests; {c}",
+            how = "indirect implications" if rv.get("tribal_interest") == "indirect" else "Tribal interests"
+            add_event(db, rv["item_key"], "aigpi_confirmed", f"AIGPI confirmed {how}; {c}",
                       2 if rv.get("consultation") in ("no", "partial") else 1)
         n += 1
     db.commit()
@@ -1020,7 +1022,8 @@ def export_feed(cfg):
 # --------------------------------------------------------------------------- digest + alerts
 GROUPS = [
     ("removed", "Consultation language removed by amendment"),
-    ("confirmed", "Confirmed by AIGPI"),
+    ("confirmed", "Confirmed by AIGPI: direct"),
+    ("indirect", "Confirmed by AIGPI: indirect implications"),
     ("gap", "Tribal interests likely, no consultation provision"),
     ("likely", "Tribal interests likely"),
     ("possible", "Possible Tribal interests"),
@@ -1031,7 +1034,7 @@ def collect_digest(db):
     rows = db.execute("""SELECT e.item_key, e.detail, e.kind, e.priority FROM events e
                          LEFT JOIN analysis a ON a.key=e.item_key LEFT JOIN reviews r ON r.key=e.item_key
                          WHERE e.digested IS NULL AND (a.tribal IN ('likely','possible')
-                         OR r.tribal_interest='confirmed') ORDER BY e.id""").fetchall()
+                         OR r.tribal_interest IN ('confirmed','indirect')) ORDER BY e.id""").fetchall()
     items = {}
     for r in rows:
         it = items.setdefault(r["item_key"], {"key": r["item_key"], "events": [], "kinds": set(), "priority": 0})
@@ -1044,6 +1047,7 @@ def collect_digest(db):
         rv = rec["review"] or {}
         group = ("removed" if "consultation_removed" in it["kinds"] else
                  "confirmed" if rv.get("tribal_interest") == "confirmed" else
+                 "indirect" if rv.get("tribal_interest") == "indirect" else
                  "gap" if rec["gap"] and rec["tribal"] == "likely" else rec["tribal"])
         out.append(dict(it, rec=rec, group=group))
     order = [g for g, _ in GROUPS]
