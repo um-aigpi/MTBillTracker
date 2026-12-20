@@ -633,7 +633,18 @@ def _admin_rest(cfg):
     base = rc["supabase_url"].rstrip("/") + "/rest/v1/"
     def get(table, select="*"):
         r = s.get(base + table, params={"select": select, "limit": "100000"}, timeout=30)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            try:
+                why = (r.json() or {}).get("message", "")
+            except ValueError:
+                why = ""
+            hint = {401: "the SUPABASE_SECRET_KEY secret was refused: copy the Secret key (sb_secret_...) again",
+                    403: "the key isn't allowed to read this table: use the Secret key, not the publishable key",
+                    404: "the table doesn't exist yet: run supabase/upgrade-v7.sql in Supabase"}.get(r.status_code, "")
+            if "does not exist" in why or "Could not find" in why:
+                hint = "the table doesn't exist yet: run supabase/upgrade-v7.sql in Supabase"
+            raise RuntimeError(f"Supabase said {r.status_code} reading {table}"
+                               + (f" ({why[:120]})" if why else "") + (f". Fix: {hint}" if hint else ""))
         return r.json()
     def delete(table, **eq):
         s.delete(base + table, params={k: f"eq.{v}" for k, v in eq.items()}, timeout=30)
@@ -677,7 +688,21 @@ def send_app_alerts(cfg, db=None):
     vapid_pub, vapid_priv = ac.get("vapid_public_key"), os.environ.get("VAPID_PRIVATE_KEY")
     rest = _admin_rest(cfg)
     if not (ac.get("enabled", True) and vapid_pub and vapid_priv and rest):
-        print("App alerts: not set up (needs alerts.vapid_public_key, VAPID_PRIVATE_KEY and SUPABASE_SECRET_KEY)")
+        # Name what's missing (names only, never values: Actions logs are public).
+        missing = []
+        if "alerts" not in cfg:
+            missing.append("the alerts: section in config.yaml")
+        elif not ac.get("enabled", True):
+            missing.append("alerts: enabled is false in config.yaml")
+        elif not vapid_pub:
+            missing.append("alerts: vapid_public_key in config.yaml")
+        if not vapid_priv:
+            missing.append("the VAPID_PRIVATE_KEY secret")
+        if not os.environ.get("SUPABASE_SECRET_KEY"):
+            missing.append("the SUPABASE_SECRET_KEY secret")
+        if not (cfg.get("review") or {}).get("supabase_url"):
+            missing.append("review: supabase_url in config.yaml")
+        print("App alerts: not set up. Missing: " + "; ".join(missing or ["unknown"]))
         return 0
     own = db is None
     db = db or connect(cfg)
@@ -1167,7 +1192,8 @@ def run(cfg, send=False):
     try:
         send_app_alerts(cfg)
     except Exception as e:  # noqa: BLE001 - alerts must never stop the data update
-        print(f"App alerts: skipped ({type(e).__name__})")
+        msg = str(e) if isinstance(e, RuntimeError) else type(e).__name__
+        print(f"App alerts: skipped ({msg})")
     export_feed(cfg)
 
 
