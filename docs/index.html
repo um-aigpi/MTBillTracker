@@ -128,6 +128,10 @@ h1::after{content:"";flex:1;height:5px;background:var(--copper);border-radius:1p
 .menu-panel .hist{font-size:.82rem;margin:.3rem .5rem 0}
 .metarow{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:.5rem 0 .75rem}
 .metarow .status{margin:0}
+.metactl{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;max-width:100%;min-width:0}
+.sortby{min-width:0;max-width:100%}.sortby select{max-width:100%;min-width:0}
+.next{font-size:.9rem;font-weight:600;margin:.15rem 0}
+.next.gone{font-weight:400;color:var(--muted)}
 .menu>summary.btn{display:inline-flex;height:44px;min-height:0;box-sizing:border-box;padding:0 .95rem;border-radius:999px}
 .menu .menu-panel{left:0;right:auto}
 @media (min-width:600px){.menu .menu-panel{left:auto;right:0}}
@@ -276,6 +280,7 @@ footer p{margin:0;flex:1 1 16rem}
       <label>Session <select id="session"></select></label>
       <label>Topic <select id="tag"><option value="">All topics</option></select></label>
       <label class="opt check"><input type="checkbox" id="direct-only"> Direct implications only</label>
+      <label class="opt check"><input type="checkbox" id="hide-dropped"> Hide bills that died or were withdrawn</label>
     </div>
     <div class="tabgroups" id="views"></div>
     <div class="row" id="member-row" hidden>
@@ -287,6 +292,11 @@ footer p{margin:0;flex:1 1 16rem}
   <section id="alerts-panel" class="people alerts" hidden aria-label="Alerts"></section>
   <div class="metarow">
     <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
+    <div class="metactl">
+    <label class="fld-inline sortby">Sort <select id="sort">
+      <option value="date">Next hearing or reading</option>
+      <option value="number">Bill number</option>
+      <option value="recent">Recently changed</option></select></label>
     <details class="menu" id="exports" hidden>
       <summary class="btn">Export</summary>
       <div class="menu-panel">
@@ -295,11 +305,12 @@ footer p{margin:0;flex:1 1 16rem}
         <p class="hist">Every bill in this tab, with your search and filters.</p>
       </div>
     </details>
+    </div>
   </div>
   <p class="sr" id="announce" role="status" aria-live="polite"></p>
 
   <section id="hearings" class="hearings" hidden aria-labelledby="h-hear">
-    <h2 id="h-hear">Upcoming hearings</h2><ul id="hear-list"></ul>
+    <h2 id="h-hear">Coming up: hearings and readings</h2><ul id="hear-list"></ul>
     <p><a href="participate.html">How to watch live or testify</a></p>
   </section>
 
@@ -359,7 +370,8 @@ const VIEWS = [
 const state = {sessions:[], session:null, feed:null, view:"attention", tag:"", q:"", shown:60,
                reviews:{}, sb:null, user:null, role:null, roleError:null, reviewer:false, maic:false,
                watch:{}, maicNotes:{}, pendingEmail:null, pendingName:"", peopleOpen:false, mode:null,
-               myRequest:null, requestCount:0, members:[], membersLoaded:false, member:"", legislators:null};
+               myRequest:null, requestCount:0, members:[], membersLoaded:false, member:"", legislators:null,
+               sort:"date", hideDropped:false};
 const safeUrl = u => /^https:\/\//i.test(String(u||"")) ? u : "#";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const when = ts => { if(!ts) return ""; const d = new Date(ts);
@@ -368,6 +380,11 @@ const store = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}
 const reviewOf = i => state.reviews[i.key] || i.review || {};
 const stale = i => { const r = reviewOf(i); return r.tribal_interest && r.tribal_interest!=="unreviewed" && r.reviewed_version && i.version && r.reviewed_version!==i.version; };
 const watched = i => !!state.watch[i.key];
+// Remember how this person likes the list sorted, on this device.
+state.sort = ["date","number","recent"].includes(store.get("bw-sort")) ? store.get("bw-sort") : "date";
+state.hideDropped = store.get("bw-hide-dropped") === "1";
+document.getElementById("sort").value = state.sort;
+document.getElementById("hide-dropped").checked = state.hideDropped;
 
 /* Direct vs indirect. AIGPI's review decides when there is one; otherwise the screening does:
    direct = the bill names Tribes, carries the "Indians" subject, or amends Tribal-related law;
@@ -381,6 +398,65 @@ function isIndirect(i){
   return i.tribal !== "none" && !screenedDirect(i);
 }
 const PRIORITY_VIEWS = new Set(["attention", "tribal", "tracking", "queue"]);
+
+/* What's next for a bill, and whether it has stopped moving.
+   Next = the soonest hearing, or any Bill Explorer status dated today or later
+   (for example "Scheduled for 1st Reading" on Jan 12). A date written into the status text also counts. */
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const dayLabel = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d||""); return m ? `${MON[+m[2]-1]} ${+m[3]}` : d; };
+const cleanStatus = t => String(t||"").replace(/^\((LC|H|S|C)\)\s*/,"");
+function textDate(t, after){
+  // "1/12", "01/12/2027", "Jan 12" in a status: read as the next such day on or after the status date.
+  const s = String(t||""); let mo, dd, yy;
+  let m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(s);
+  if (m) { mo = +m[1]; dd = +m[2]; yy = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : 0; }
+  else if ((m = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\b/i.exec(s))) {
+    mo = MON.findIndex(x => x.toLowerCase() === m[1].slice(0,3).toLowerCase()) + 1; dd = +m[2]; yy = 0; }
+  else return null;
+  if (!(mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31)) return null;
+  const base = after || localDay();
+  if (!yy) { yy = +base.slice(0,4); if (`${yy}-${String(mo).padStart(2,"0")}-${String(dd).padStart(2,"0")}` < base) yy++; }
+  return `${yy}-${String(mo).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
+}
+const DROP_RE = /died|withdrawn|cancel|tabled|probably dead|missed deadline|failed|vetoed/i;
+const ALIVE_RE = /veto override(?!.*fail)|taken from table|reconsider|untabled/i;
+const isDropped = i => { const s = cleanStatus(i.status); return DROP_RE.test(s) && !ALIVE_RE.test(s); };
+let nextCache = new Map(), nextDay = "";
+function nextUp(i){
+  const today = localDay();
+  if (nextDay !== today) { nextCache = new Map(); nextDay = today; }
+  if (nextCache.has(i.key)) return nextCache.get(i.key);
+  const cands = [];
+  for (const h of i.hearings || []) if ((h.date||"") >= today)
+    cands.push({date: h.date.slice(0,10), time: h.time || "", what: "Hearing" + (h.location ? `, ${h.location}` : "")});
+  const steps = [...(i.history || []), {date: i.status_date, status: i.status}];
+  for (const st of steps) {
+    const what = cleanStatus(st.status); if (!what) continue;
+    if ((st.date||"") >= today) cands.push({date: st.date.slice(0,10), time: "", what});
+    const td = /schedul|hearing|reading|calendar/i.test(what) ? textDate(what, st.date) : null;
+    if (td && td >= today) cands.push({date: td, time: "", what});
+  }
+  cands.sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const out = isDropped(i) ? null : (cands[0] || null);
+  nextCache.set(i.key, out);
+  return out;
+}
+// Bills first (HB, SB, then joint and other resolutions), then drafts, each by number. Never changes between updates.
+const TYPE_ORDER = {HB:1, SB:2, HJ:3, SJ:4, HR:5, SR:6};
+function numberKey(i){
+  const m = /^([A-Z]+)\s*(\d+)/.exec(i.bill || "");
+  if (m) return [TYPE_ORDER[m[1]] || 7, +m[2]];
+  return [9, parseInt(String(i.lc||"").replace(/\D/g,""), 10) || 99999];
+}
+const byNumber = (a, b) => { const x = numberKey(a), y = numberKey(b); return x[0]-y[0] || x[1]-y[1] || String(a.key).localeCompare(String(b.key)); };
+function byNext(a, b){
+  const x = nextUp(a), y = nextUp(b);
+  if (x && y) return (x.date + x.time).localeCompare(y.date + y.time) || byNumber(a, b);
+  if (x || y) return x ? -1 : 1;
+  return byNumber(a, b);
+}
+const byRecent = (a, b) => String(b.updated||"").localeCompare(String(a.updated||"")) || byNumber(a, b);
 
 /* MAIC members come from the list admins keep on the People page (not from the code).
    A member matches a bill when every word of their name (or another spelling) appears in the name
@@ -524,6 +600,11 @@ function reviewArea(i){
   if (state.advocate) return maic + reviewReadOnly(i);
   return maic;
 }
+function nextLine(i){
+  if (isDropped(i)) return `<p class="next gone">No longer moving: ${esc(cleanStatus(i.status))}${i.status_date?` (${esc(dayLabel(i.status_date))})`:""}</p>`;
+  const n = nextUp(i);
+  return n ? `<p class="next">Next: ${esc(dayLabel(n.date))}${n.time?` ${esc(n.time)}`:""}, ${esc(n.what)}</p>` : "";
+}
 function itemHTML(i){
   const [lvl] = LEVEL[i.tribal] || LEVEL.none;
   const [ctext, ccls] = CONSULT[i.consultation] || CONSULT.unknown;
@@ -585,6 +666,7 @@ function itemHTML(i){
         ${reviewBadge(i)}<span class="mb">${maicBadges(i)}</span>
         ${isNew?'<span class="new">New since your last visit</span>':""}</div>
       <p class="title">${esc(i.title)}</p>
+      ${nextLine(i)}
       <div class="latest">${esc(latest)}${i.updated?` <span>(${esc(when(i.updated))})</span>`:""}</div>
       ${topics.length?`<div class="tags">${esc(topics.join(" · "))}</div>`:""}
     </div></summary>
@@ -617,15 +699,18 @@ function matchesTopic(i){
   const [kind, name] = [state.tag.slice(0,2), state.tag.slice(2)];
   return kind==="m:" ? (i.maic_tags||[]).includes(name) : (i.tags||[]).includes(name);
 }
-const matchesFilters = i => matchesTopic(i) && matchesSearch(i);
+const matchesFilters = i => matchesTopic(i) && matchesSearch(i) && !(state.hideDropped && isDropped(i));
 const searching = () => !!state.q.trim();
 function filtered(){
   const f = state.feed; if(!f) return [];
   const view = VIEWS.find(v=>v.id===state.view) || VIEWS[0];
   const out = f.items.filter(i => view.test(i) && matchesFilters(i) && (view.id!=="maic" || memberFilter(i))
                                   && !(state.directOnly && isIndirect(i)));
-  // In the review-focused tabs, direct bills come first; order within each group is kept.
-  if (PRIORITY_VIEWS.has(view.id)) out.sort((a, b) => isIndirect(a) - isIndirect(b));
+  // Bills that died or were withdrawn go last. In the review-focused tabs, direct bills come before indirect.
+  // Within each group: the sort the person picked (soonest hearing or reading, bill number, or recently changed).
+  const within = state.sort === "number" ? byNumber : state.sort === "recent" ? byRecent : byNext;
+  const pri = PRIORITY_VIEWS.has(view.id);
+  out.sort((a, b) => isDropped(a) - isDropped(b) || (pri ? isIndirect(a) - isIndirect(b) : 0) || within(a, b));
   return out;
 }
 function renderViews(){
@@ -637,7 +722,7 @@ function renderViews(){
     .filter(g => g.views.length)
     .map(g => `<div class="tg" role="group" aria-labelledby="tg-${g.id}"><span class="tg-l" id="tg-${g.id}">${g.label}</span>
         <div class="seg">${g.views.map(btn).join("")}</div></div>`).join("");
-  const nf = (state.directOnly ? 1 : 0) + (state.tag ? 1 : 0) + (state.sessions && state.session !== (state.sessions[0]||{}).id ? 1 : 0);
+  const nf = (state.directOnly ? 1 : 0) + (state.hideDropped ? 1 : 0) + (state.tag ? 1 : 0) + (state.sessions && state.session !== (state.sessions[0]||{}).id ? 1 : 0);
   document.getElementById("filters-count").textContent = nf ? String(nf) : "";
   document.getElementById("filters-btn").setAttribute("aria-label", nf ? `Filters, ${nf} on` : "Filters");
   document.getElementById("view-note").textContent = searching()
@@ -675,25 +760,33 @@ function render(){
   document.getElementById("exports").hidden = !state.role;
   const items = filtered();
   const list = document.getElementById("list");
-  const grouped = PRIORITY_VIEWS.has(state.view) && items.some(isIndirect) && items.some(i=>!isIndirect(i));
-  const nDirect = items.filter(i=>!isIndirect(i)).length;
-  const groupHead = (title, n, note) => `<li class="group-h"><h2>${title} <span class="hist">(${n})</span></h2>${note?`<p class="hist">${note}</p>`:""}</li>`;
-  list.innerHTML = items.length ? items.slice(0,state.shown).map((i, k) =>
-      (grouped && k===0 ? groupHead("Direct implications", nDirect, "Bills that name Tribes, carry the Indians subject, or amend Tribal-related law, or that AIGPI marked direct.") : "")
-      + (grouped && k===nDirect ? groupHead("Indirect implications", items.length - nDirect, "Bills that could affect Tribes without naming them. Review after the direct bills.") : "")
-      + itemHTML(i)).join("")
+  // Group headings: Direct and Indirect (review tabs, when both are present), then "No longer moving".
+  const pri = PRIORITY_VIEWS.has(state.view);
+  const live = items.filter(i=>!isDropped(i));
+  const splitDI = pri && live.some(isIndirect) && live.some(i=>!isIndirect(i));
+  const groupOf = i => isDropped(i) ? "gone" : splitDI ? (isIndirect(i) ? "indirect" : "direct") : "";
+  const showGone = items.length > 0 && live.length < items.length && (live.length > 0 || splitDI);
+  const GROUPS = {
+    direct: ["Direct implications", "Bills that name Tribes, carry the Indians subject, or amend Tribal-related law, or that AIGPI marked direct."],
+    indirect: ["Indirect implications", "Bills that could affect Tribes without naming them. Review after the direct bills."],
+    gone: ["No longer moving", "Bills and drafts that died, were withdrawn or canceled, or were tabled. Hide them under Filters."]};
+  const counts = items.reduce((m, i) => (m[groupOf(i)] = (m[groupOf(i)]||0) + 1, m), {});
+  const groupHead = g => `<li class="group-h"><h2>${GROUPS[g][0]} <span class="hist">(${counts[g]})</span></h2><p class="hist">${GROUPS[g][1]}</p></li>`;
+  list.innerHTML = items.length ? items.slice(0,state.shown).map((i, k) => {
+      const g = groupOf(i), prev = k ? groupOf(items[k-1]) : null;
+      const head = g && g !== prev && (g !== "gone" || showGone) ? groupHead(g) : "";
+      return head + itemHTML(i); }).join("")
     : (searching() ? `<li class="empty">No bill matches in ${esc((VIEWS.find(v=>v.id===state.view)||VIEWS[0]).label)} for the ${esc(f.label)} session${state.tag?" with this topic filter":""}.${state.view!=="all"?" Choose All bills to search everything.":""} Try another session, or check the number in <a href="https://bills.legmt.gov/" target="_blank" rel="noopener">Bill Explorer</a>.</li>`
                    : `<li class="empty">Nothing in this view. Pick All topics or try another view.</li>`);
   document.getElementById("more").hidden = items.length <= state.shown;
   const nNew = lastVisit ? f.items.filter(i=>i.updated && i.updated>lastVisit).length : 0;
   document.getElementById("status").textContent =
     `${items.length} ${items.length===1?"bill":"bills"} · ${f.label} session · updated ${when(f.generated)}` + (nNew?` · ${nNew} changed since your last visit`:"");
-  const today = new Date().toISOString().slice(0,10);
-  const hear = f.items.flatMap(i => (i.hearings||[]).filter(h=>(h.date||"")>=today).map(h=>({h,i})))
-    .filter(x=>x.i.tribal!=="none").sort((a,b)=>(a.h.date+(a.h.time||"")).localeCompare(b.h.date+(b.h.time||"")));
+  const hear = f.items.filter(i => i.tribal!=="none" && nextUp(i)).map(i => ({n: nextUp(i), i}))
+    .sort((a,b) => (a.n.date + a.n.time).localeCompare(b.n.date + b.n.time) || byNumber(a.i, b.i));
   document.getElementById("hearings").hidden = !hear.length;
-  document.getElementById("hear-list").innerHTML = hear.slice(0,8).map(({h,i}) =>
-    `<li><strong>${esc(h.date)} ${esc(h.time||"")}</strong>: ${esc(i.id)}, ${esc(i.title)} (${esc(h.location||"location to be announced")})</li>`).join("");
+  document.getElementById("hear-list").innerHTML = hear.slice(0,8).map(({n,i}) =>
+    `<li><strong>${esc(dayLabel(n.date))}${n.time?" "+esc(n.time):""}</strong>: ${esc(i.id)}, ${esc(i.title)} (${esc(n.what)})</li>`).join("");
 }
 
 function renderSessions(){
@@ -1061,6 +1154,7 @@ async function exportRows(){
       "Bill or draft": i.bill || i.lc, "LC": i.lc || "", "Title": i.title || "",
       "Sponsor": i.sponsor || "", "Requested by": i.requester || "", "By request of": i.by_request_of || "",
       "Status": [i.status, i.status_date && `(${i.status_date})`].filter(Boolean).join(" "),
+      "Next date": (n => n ? `${n.date}${n.time?" "+n.time:""}: ${n.what}` : (isDropped(i) ? "No longer moving" : ""))(nextUp(i)),
       "Tribal interests": (LEVEL[i.tribal]||LEVEL.none)[0],
       "Direct or indirect": i.tribal==="none" && !["confirmed","indirect"].includes(r.tribal_interest) ? "" : (isIndirect(i) ? "Indirect" : "Direct"),
       "Consultation": i.tribal==="none" ? "" : (CONSULT[i.consultation]||CONSULT.unknown)[0],
@@ -1283,6 +1377,8 @@ document.addEventListener("change", async e => {
     const adv = e.target.value==="advocate", box = document.getElementById("adv-commit");
     box.hidden = !adv; box.querySelector('input[name="agree"]').required = adv; return; }
   if (e.target.id==="direct-only") { state.directOnly = e.target.checked; state.shown = 60; render(); return; }
+  if (e.target.id==="hide-dropped") { state.hideDropped = e.target.checked; store.set("bw-hide-dropped", e.target.checked ? "1" : ""); state.shown = 60; render(); return; }
+  if (e.target.id==="sort") { state.sort = e.target.value; store.set("bw-sort", state.sort); state.shown = 60; render(); return; }
   if (e.target.id==="member") { state.member = e.target.value; state.shown = 60; render(); return; }
   const ma = e.target.closest("[data-member-active]");
   if (ma) { const r = await state.sb.from("maic_members").update({active: ma.checked}).eq("id", ma.dataset.memberActive);
