@@ -67,16 +67,16 @@ tribal_interests:
     - tribal(ly)?
     - tribal governments?
     - indians?
-    - indigenous
+    - indigenous(?! to\b)                  # not "mountain goat indigenous to the state"
     - native americans?
     - american indians?
-    - reservations?
+    - (?<!water )reservations?(?! of\b)    # not "reservation of rights" or a water reservation
     - (tribal|indian) trust lands?
     - allotments?|allottees?|fee-to-trust
     - state-tribal
     - tribal liaisons?
     - government-to-government
-    - sovereign(ty)?
+    - tribal sovereign(ty)?|sovereign (tribal )?nations?|inherent sovereignty   # not state "sovereign immunity"
     - ICWA
     - indian child welfare
     - indian education for all|IEFA
@@ -88,6 +88,16 @@ tribal_interests:
     - native languages?|indian languages?|language immersion
     - repatriation
     - (burial|sacred) sites?
+    # Nation names count as direct terms. Town, city, and county names stay under geography.
+    - blackfeet
+    - crow (tribe|nation|reservation|indian reservation)|apsáalooke|apsaalooke
+    - confederated salish|salish|CSKT|pend d'oreille|ksanka
+    - fort belknap|aaniiih|a'aninin|gros ventre|nakoda
+    - assiniboine|fort peck (tribes|reservation|indian reservation)
+    - sioux
+    - northern cheyenne
+    - rocky boy('?s)?|chippewa cree
+    - little shell
 
   # Bill Explorer's official subject codes that count as a direct signal
   official_subjects:
@@ -99,8 +109,8 @@ tribal_interests:
   amended_law_areas:
     - label: State-tribal relations (government-to-government)
       cites: ["2-15-141", "2-15-142", "2-15-143"]
-    - label: State-Tribal Relations Committee
-      cites: ["5-11-210"]
+    # 5-11-210 (interim committee reviews) was removed Dec 2026: it's the general rule for reports
+    # to any interim committee, not State-Tribal Relations law.
     - label: State-tribal cooperative agreements
       cites: ["18-11-"]
     - label: Indian Education for All
@@ -120,16 +130,15 @@ tribal_interests:
     - label: State-tribal economic development commission
       cites: ["90-1-13"]
 
-  # Reservations, nations, hub cities, and nearby counties
+  # Towns on or near reservations, hub cities, and nearby counties (Nation names are direct terms above)
   geography_terms:
-    - blackfeet|browning
-    - crow agency|crow (tribe|nation|reservation)|apsáalooke|apsaalooke
-    - flathead reservation|confederated salish|salish|kootenai|pend d'oreille|CSKT|pablo|polson|ronan|st\.? ignatius
-    - fort belknap|aaniiih|gros ventre|nakoda|harlem|hays|lodge pole
-    - assiniboine|fort peck|sioux|poplar|wolf point|frazer
-    - northern cheyenne|lame deer|busby|ashland
-    - rocky boy('?s)?|chippewa cree|box elder
-    - little shell
+    - browning
+    - crow agency
+    - flathead reservation|kootenai|pablo|polson|ronan|st\.? ignatius|arlee|elmo
+    - harlem|hays|lodge pole
+    - fort peck|poplar|wolf point|frazer
+    - lame deer|busby|ashland
+    - box elder
     # Hub cities: Missoula (CSKT); Great Falls (Blackfeet, Rocky Boy's, Fort Belknap);
     # Billings (Fort Peck, Fort Belknap, Northern Cheyenne, Crow)
     - missoula|great falls|billings|havre|hardin
@@ -244,7 +253,7 @@ pathways:
   Substance misuse and mental health:
     - substance (use|abuse|use disorders?)
     - addiction|opioids?|fentanyl|methamphetamine|naloxone|overdoses?
-    - treatment courts?|drug courts?
+    - treatment courts?|drug courts?|healing to wellness( courts?)?|wellness courts?
     - mental health|behavioral health|crisis services?|988|suicide prevention|psychiatric
     - montana state hospital|BHSFG|behavioral health system for future generations
   Housing:
@@ -257,15 +266,28 @@ pathways:
     - native languages?|language immersion
     - teacher licensure|graduation
   Economic development and tourism:
-    - economic development|workforce|small business(es)?
+    - economic development|workforce|small business(es)?|jobs?|job training
     - tourism|lodging tax|bed tax|recreation|gaming
     - tribal business(es)?|indian country economic development
     - broadband|infrastructure|procurement|tax incentives?
   Law enforcement and criminal justice:
-    - law enforcement|police|sheriffs?
+    - law enforcement|police|sheriffs?|public safety
     - cross-deputization|concurrent jurisdiction|criminal jurisdiction
     - MMIP|missing (and murdered )?indigenous|hanna'?s act
     - detention|corrections|parole|sentencing|bail|warrants?
+  Health care:
+    - indian health service|IHS|urban indian health|tribal health
+    - medicaid|healthy montana kids|CHIP|medicaid expansion
+    - health care|hospitals?|clinics?|community health centers?|rural health
+    - pharmac(y|ies|ists?)|prescription drugs?|dental|telehealth
+  Water:
+    - water compacts?|reserved water rights?|compact commission
+    - water rights?|instream flows?|water (use|permits?|adjudication)|water court
+    - irrigation|drinking water|groundwater|aquifers?
+  Child welfare and foster care:
+    - foster care|foster (parents?|homes?|children)|kinship care
+    - child protective services|child and family services|CPS|youth in need of care
+    - ICWA|indian child welfare|placement preferences?|adoptive (parents?|homes?|placements?)|termination of parental rights
 
 # ---------------------------------------------------------------------------
 # AIGPI review (optional). Supabase stores reviewer decisions; see README.

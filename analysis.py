@@ -65,6 +65,31 @@ def clean_text(text):
     return re.sub(r"\s+", " ", t).strip()
 
 
+PAGE_HEADER = re.compile(r"(The\s+)?\d{1,3}(st|nd|rd|th)\s+Legislature\s+\d{4}\s+(LC|[HS][BJR])\s?\d+(\.\d+)?\s*", re.I)
+QUOTE_LEN = 240
+
+
+def quote_around(sentence, m):
+    """Trim a long sentence to about QUOTE_LEN characters around the match, on word boundaries."""
+    s = PAGE_HEADER.sub(" ", sentence)
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) <= QUOTE_LEN:
+        return s
+    term = m.group(0)
+    at = s.lower().find(term.lower())
+    if at < 0:
+        return s[:QUOTE_LEN].rsplit(" ", 1)[0] + " …"
+    start = max(0, at - (QUOTE_LEN - len(term)) // 2)
+    end = min(len(s), start + QUOTE_LEN)
+    start = max(0, end - QUOTE_LEN)
+    out = s[start:end]
+    if start > 0:
+        out = "… " + out.split(" ", 1)[-1]
+    if end < len(s):
+        out = out.rsplit(" ", 1)[0] + " …"
+    return out
+
+
 def sentences(text):
     t = clean_text(text) if "\n" in (text or "") else (text or "")
     parts = re.split(r"(?<=[.;:])\s+(?=[A-Z(\[\"“])", t)
@@ -118,12 +143,14 @@ class Analyzer:
         return hits
 
     @staticmethod
-    def _found(rules, hay):
+    def _found(rules, hay, rxmap=None):
         out = []
         for _, rx in rules:
             m = rx.search(hay)
             if m and m.group(0).lower() not in out:
                 out.append(m.group(0).lower())
+                if rxmap is not None:
+                    rxmap.setdefault(m.group(0).lower(), rx)
         return out
 
     def analyze(self, title, text=None, subjects=None, requester="", by_request_of=""):
@@ -131,8 +158,9 @@ class Analyzer:
         body = clean_text(text) if text else ""
         hay = f"{title} {body}"
         signals, score = [], 0
+        rxmap = {}   # the rule that matched each term, so quotes skip excluded uses ("reservation of rights")
 
-        d = self._found(self.direct, hay)
+        d = self._found(self.direct, hay, rxmap)
         if d:
             score += self.w["direct"]
             signals.append({"type": "Direct Tribal terms", "detail": d[:8]})
@@ -145,7 +173,7 @@ class Analyzer:
         if areas:
             score += self.w["law_area"]
             signals.append({"type": "Amends Tribal-related law", "detail": areas})
-        g = self._found(self.geo, hay)
+        g = self._found(self.geo, hay, rxmap)
         if g:
             score += self.w["geography"]
             signals.append({"type": "Geography", "detail": g[:8]})
@@ -156,9 +184,9 @@ class Analyzer:
         need = int(self.t.get("implications_text_hits", 1) or 1)
         imp = {}
         for area, rules in self.implications.items():
-            found = self._found(rules, head)
+            found = self._found(rules, head, rxmap)
             if not found and body and sum(len(rx.findall(body)) for _, rx in rules) >= need:
-                found = self._found(rules, body)
+                found = self._found(rules, body, rxmap)
             if found:
                 imp[area] = found
         imp_terms = {w.lower() for found in imp.values() for w in found}
@@ -168,7 +196,7 @@ class Analyzer:
                             "detail": [f"{area}: {', '.join(found[:4])}" for area, found in imp.items()]})
         if score > 0:  # the next two only count alongside another signal
             # Don't count a term twice: one already counted as a Tribal implication is skipped here.
-            a = [w for w in self._found(self.agency, hay) if w.lower() not in imp_terms]
+            a = [w for w in self._found(self.agency, hay, rxmap) if w.lower() not in imp_terms]
             if a:
                 score += self.w["agency_program"]
                 signals.append({"type": "Agency, program, or resource", "detail": a[:6]})
@@ -179,6 +207,8 @@ class Analyzer:
                                 "detail": [by_request_of or requester]})
 
         level = "likely" if score >= self.likely_at else "possible" if score >= self.possible_at else "none"
+        if level != "none":
+            self._add_quotes(signals, title, body, imp, rxmap, subjects)
         consult = self.consultation(body) if body else {"status": "unknown", "evidence": []}
         return {
             "tags": self.tags(title, body, subjects),
@@ -188,6 +218,58 @@ class Analyzer:
             "mca": cites[:60], "basis": "full text" if body else "title only",
             "gap": level in ("likely", "possible") and consult["status"] in ("absent", "notice only"),
         }
+
+    def _add_quotes(self, signals, title, body, imp, rxmap, subjects=None):
+        """Show where each term was found: the title, or the sentence in the text. Reviewers use this
+        to tell a bill that affects Tribes from one that only mentions them in passing."""
+        sents = None
+
+        def find(term, most=2):
+            """Up to `most` places a term appears: the title, an official subject, or sentences in the text."""
+            nonlocal sents
+            rx = rxmap.get(term) or re.compile(r"(?<!\w)%s(?!\w)" % re.escape(term), re.I)
+            out = []
+            m = rx.search(title)
+            if m:
+                out.append({"term": m.group(0), "where": "title", "text": title})
+            for subj in subjects or []:
+                m = rx.search(subj or "")
+                if m and len(out) < most:
+                    out.append({"term": m.group(0), "where": "subject", "text": subj})
+            if body and len(out) < most:
+                if sents is None:
+                    sents = sentences(body)
+                for sent in sents:
+                    m = rx.search(sent)
+                    if m:
+                        out.append({"term": m.group(0), "where": "text", "text": quote_around(sent, m)})
+                        if len(out) >= most:
+                            break
+            return out
+
+        for sig in signals:
+            kind = sig["type"]
+            if kind in ("Official subject", "Requested by an agency or board"):
+                continue
+            if kind == "Tribal implications":
+                terms = [t for found in imp.values() for t in found]
+            elif kind == "Amends Tribal-related law":
+                terms = [c for d in sig["detail"] for c in re.findall(r"\d{1,2}-\d{1,2}-\d{3,4}", d)]
+            else:
+                terms = list(sig["detail"])
+            quotes, seen = [], set()
+            # Direct terms get two places each (one mention can be an exception that protects Tribes);
+            # other signals get one, and no signal shows more than four.
+            most = 2 if kind == "Direct Tribal terms" else 1
+            for t in terms:
+                for q in find(t, most):
+                    if q["text"] not in seen and len(quotes) < 4:
+                        seen.add(q["text"])
+                        quotes.append(q)
+                if len(quotes) >= 4:
+                    break
+            if quotes:
+                sig["quotes"] = quotes
 
     def consultation(self, body):
         evidence, status, notice = [], "absent", False

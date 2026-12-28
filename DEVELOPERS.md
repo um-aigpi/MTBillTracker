@@ -16,7 +16,7 @@ billwatch.py ──► data/billwatch.db (SQLite) ◄─────┼───
 docs/feed-YYYY.json + sessions.json + config.js ──► docs/index.html (GitHub Pages)
 ```
 
-Every 4 hours `.github/workflows/billwatch.yml` runs `python billwatch.py run`. In order, it:
+Every 2 hours `.github/workflows/billwatch.yml` runs `python billwatch.py run`. In order, it:
 
 1. Reads any CSV dropped in `data/inbox/`.
 2. Syncs the current session from Bill Explorer and downloads new texts, fiscal notes and amendments.
@@ -31,7 +31,7 @@ Every 4 hours `.github/workflows/billwatch.yml` runs `python billwatch.py run`. 
 |---|---|
 | `billwatch.py` | The pipeline and its command line. Commands: `init`, `sync`, `backfill`, `ingest-csv`, `reviews`, `requests`, `screen`, `digest`, `feed`, `report`, `serve`, `run`. It owns the SQLite schema and migrations, stores document text zlib-compressed (`pack` and `unpack`), records changes between versions, matches MAIC members by name (`maic_member_roles`), and exports the feed (`export_feed`, `slim`). `check_access_requests` gets the number of waiting requests from Supabase and manages the GitHub issue. Email and push alerts are still in the code but are turned off in config. |
 | `webpush.py` | Sends app alerts with the Web Push standards (RFC 8291 encryption, RFC 8292 VAPID), using only the `cryptography` package. Also makes the VAPID key pair (`python billwatch.py vapid-keys`). |
-| `analysis.py` | The screening logic. `Analyzer.analyze()` returns a result with these parts: tribal-interest level and score, signals, consultation finding (present, notice only, absent, unknown) with the quoted evidence, MCA sections, Pathways tags, MAIC priority tags, and the `gap` flag. `clean_text` strips line numbers from the official text. `compare_versions` and `compare_fiscal` produce the "What changed" summaries. |
+| `analysis.py` | The screening logic. `Analyzer.analyze()` returns a result with these parts: tribal-interest level and score, signals, consultation finding (present, notice only, absent, unknown) with the quoted evidence, MCA sections, Pathways tags, MAIC priority tags, and the `gap` flag. `clean_text` strips line numbers from the official text. For flagged items, `_add_quotes` adds `quotes` to each signal: where each term was found (title, official subject, or the sentence in the text, trimmed to about 240 characters around the term; two places per direct term, at most four per signal), using the same rule that matched, so exclusions such as "indigenous to" or "reservation of rights" hold. The app shows them under Why it was flagged with the term highlighted. `compare_versions` and `compare_fiscal` produce the "What changed" summaries. |
 | `legmt.py` | Client for the Bill Explorer backend. It reads current sessions through `/bills/v1` and `/docs/v1`, and past sessions back to 1999 through `/archive/v1`. It also builds explorer links and pulls text out of PDFs (`pdf_to_text`). |
 | `config.yaml` | Everything you edit without touching code. It holds the session id, per-run limits, tribal-interest term lists, consultation terms, Pathways, the MAIC members and priorities, Supabase URL and publishable key, `notify_github` (the admins to assign on sign-up issues), `app_url`, and the email and push settings (off). |
 | `requirements.txt` | Python packages: requests, PyYAML, pypdf. |
@@ -43,7 +43,7 @@ Every 4 hours `.github/workflows/billwatch.yml` runs `python billwatch.py run`. 
 
 | File | Purpose |
 |---|---|
-| `billwatch.yml` | Main job. Runs every 4 hours, on manual run (task `run`, `backfill` or `rescreen`, with an optional year), and on pushes to `data/inbox/**` or `config.yaml`. Needs `contents: write` to commit and `issues: write` for sign-up issues. |
+| `billwatch.yml` | Main job. Runs every 2 hours (keep `CHECK_EVERY` in `docs/index.html` in step), on manual run (task `run`, `backfill` or `rescreen`, with an optional year), and on pushes to `data/inbox/**` or `config.yaml`. Needs `contents: write` to commit and `issues: write` for sign-up issues. |
 | `access-requests.yml` | Hourly job that runs only `python billwatch.py requests`. Admins hear about sign-ups within about an hour without waiting for the 4-hour sync. It reads nothing but a count. |
 
 ## `data/`
@@ -150,3 +150,8 @@ Key functions: `my_role()`, `is_reviewer()`, `is_admin()`, `is_maic()`, `is_advo
 `isIndirect(i)` in `index.html`: an AIGPI review decides when there is one (`confirmed` = direct, `indirect`); otherwise a flagged bill is direct when its signals include Direct Tribal terms, Official subject, or Amends Tribal-related law, and indirect when flagged only through Tribal implications, geography, or programs. Needs attention, Tribal interests, AIGPI tracking, and the Review queue sort direct bills first with a heading over each group; Filters → "Direct implications only" hides the indirect ones. Exports include a "Direct or indirect" column.
 
 **List order.** `filtered()` sorts by: no longer moving last (`isDropped`: status says died, withdrawn, canceled, tabled, failed, vetoed, or missed deadline, unless it was taken from the table or a veto was overridden), then direct before indirect in the review tabs, then the person's **Sort** choice (`state.sort`, saved in localStorage as `bw-sort`): `date` (default) uses `nextUp(i)`, the soonest of any hearing or any Bill Explorer status dated today or later, or a date written in a "scheduled/hearing/reading" status such as "1/20"; undated bills follow in `byNumber` order (HB, SB, HJ, SJ, HR, SR, then LC drafts). `number` and `recent` (the feed's old newest-change order) are the other choices. Filters → "Hide bills that died or were withdrawn" (`bw-hide-dropped`). The feed itself is still written newest-change first; the app does the sorting, so no pipeline change was needed. The "Coming up" box and the CSV "Next date" column use the same `nextUp`.
+
+
+**December 2026 rule changes.** 5-11-210 is no longer a Tribal-related law area (it's the general rule for interim committee reviews). Nation names (Blackfeet, Crow, Salish, Fort Belknap, Assiniboine, Sioux, Northern Cheyenne, Rocky Boy's, Chippewa Cree, Little Shell, and others) are direct terms; towns, hub cities, and counties stay geography. Direct terms no longer match "indigenous to", "reservation of" or a water reservation, or bare "sovereign" (state sovereign immunity); they match Tribal sovereignty and sovereign nations. A "none" rating from the title alone shows as "Title only, no text yet" (`levelLabel`). The page shows the last update time and the check interval under the title, and marks it when it's more than three intervals old.
+
+**Review queue reading order.** `readTier(i)` puts the queue in four groups: 1 = direct with no consultation provision (`gap` or consultation removed) or AIGPI-confirmed and amended since; 2 = other direct; 3 = indirect with two or more signals (non-implication signals plus each implication area); 4 = indirect with one. Within a group, the Sort choice applies (soonest hearing or reading by default). Dates within `SOON_DAYS` (14) are marked on the Next line.
