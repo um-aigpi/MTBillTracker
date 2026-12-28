@@ -2,7 +2,7 @@ name: Bill Watch
 
 on:
   schedule:
-    - cron: "17 */4 * * *"        # every 4 hours (UTC); tighten during session if you like
+    - cron: "17 */2 * * *"        # every 2 hours (UTC); tighten during session if you like
   workflow_dispatch:               # "Run workflow" button in the Actions tab
     inputs:
       task:
