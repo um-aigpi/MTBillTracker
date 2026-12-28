@@ -132,6 +132,8 @@ h1::after{content:"";flex:1;height:5px;background:var(--copper);border-radius:1p
 .sortby{min-width:0;max-width:100%}.sortby select{max-width:100%;min-width:0}
 .next{font-size:.9rem;font-weight:600;margin:.15rem 0}
 .next.gone{font-weight:400;color:var(--muted)}
+.next.soon{color:var(--alert)}
+.soon-tag{display:inline-block;margin-left:.3rem;padding:0 .45rem;border:1px solid currentColor;border-radius:999px;font-size:.78rem}
 .menu>summary.btn{display:inline-flex;height:44px;min-height:0;box-sizing:border-box;padding:0 .95rem;border-radius:999px}
 .menu .menu-panel{left:0;right:auto}
 @media (min-width:600px){.menu .menu-panel{left:auto;right:0}}
@@ -187,6 +189,12 @@ ol.items{list-style:none;margin:0;padding:0}
 .top{display:flex;gap:.35rem .7rem;flex-wrap:wrap;align-items:baseline;font-size:.85rem;color:var(--muted)}
 .idn{font-weight:700;color:var(--ink);font-size:.95rem}
 .lvl{font-weight:600}
+.fresh{display:inline-block;margin:.5rem 0 0;padding:.2rem .7rem;border:1px solid var(--rule);border-radius:999px;background:var(--surface);font-size:.9rem}
+.fresh.old{border-color:var(--caution);color:var(--caution);font-weight:600}
+.quotes{list-style:none;margin:.25rem 0 .5rem;padding:0}
+.quotes li{margin:.3rem 0;padding:.1rem 0 .1rem .8rem;border-left:3px solid var(--rule);font-size:.9rem}
+.quotes .k{display:block;font-size:.78rem;font-weight:600;color:var(--muted)}
+mark{background:#fde68a;color:#2a1a20;padding:0 .1em;border-radius:2px}
 .flag{font-weight:600}
 .c-gap{color:var(--alert)}.c-ok{color:var(--ok)}.c-unk{color:var(--muted)}
 .rv{display:inline-block;border:1px solid currentColor;border-radius:4px;padding:0 .35rem;font-weight:600}
@@ -266,6 +274,7 @@ footer p{margin:0;flex:1 1 16rem}
     <h1>Bill Watch</h1>
     <p class="sub">Montana drafts and bills screened for Tribal interests and consultation.
       <a href="faq.html">FAQ and glossary</a> <a class="watchbtn" href="participate.html">Watch hearings live</a></p>
+    <p class="fresh" id="fresh" hidden></p>
   </header>
   <hr class="band" aria-hidden="true">
 
@@ -341,6 +350,11 @@ footer p{margin:0;flex:1 1 16rem}
 <script>
 const CFG = window.BILLWATCH || {};
 const LEVEL = {likely:["Tribal interests likely",3], possible:["Possible Tribal interests",2], none:["No Tribal signal",0]};
+// "None" on a title alone isn't a finding: most drafts have no text published yet.
+const TITLE_ONLY = "Title only, no text yet";
+const levelLabel = i => i.tribal==="none" && (i.basis||"title only")==="title only" ? TITLE_ONLY : (LEVEL[i.tribal]||LEVEL.none)[0];
+// How often the GitHub workflow checks Bill Explorer (keep in step with the cron line in billwatch.yml).
+const CHECK_EVERY = "every 2 hours", CHECK_HOURS = 2;
 const CONSULT = {
   "absent": ["No consultation provision","c-gap"], "notice only": ["Notice to Tribes only, no consultation","c-gap"],
   "present": ["Has a consultation provision","c-ok"], "unknown": ["No text yet","c-unk"]};
@@ -360,7 +374,7 @@ const VIEWS = [
    test:i => ["confirmed","indirect"].includes(reviewOf(i).tribal_interest)},
   {id:"maic", label:"MAIC", note:"Bills MAIC members sponsor or requested, bills in MAIC priority areas, and the MAIC watchlist (seen by signed-in MAIC members and AIGPI). Pick a member to see just their bills.",
    test:i => memberRoles(i).length || (i.maic_tags||[]).length || watched(i)},
-  {id:"queue", label:"Review queue", reviewer:true, note:"Flagged items not yet reviewed, plus reviewed items amended since review.",
+  {id:"queue", label:"Review queue", reviewer:true, note:"Flagged items not yet reviewed, plus reviewed items amended since review, in reading order: four groups from Read first to Read last, and within each group the soonest hearing or reading first.",
    test:i => i.tribal!=="none" && (!reviewOf(i).tribal_interest || reviewOf(i).tribal_interest==="unreviewed" || stale(i))},
   {id:"pathways", label:"Pathways", note:"Every draft and bill in an AIGPI Pathways area, Tribal signal or not.",
    test:i => (i.tags||[]).length},
@@ -456,6 +470,25 @@ function byNext(a, b){
   if (x || y) return x ? -1 : 1;
   return byNumber(a, b);
 }
+/* Reading order for AIGPI's Review queue: four tiers, read top down. Within each tier, the Sort choice
+   (by default the soonest hearing or reading first). */
+const lostConsult = i => i.gap || (i.changes||[]).some(c=>c.consultation_removed);
+function readTier(i){
+  const r = reviewOf(i).tribal_interest;
+  if (stale(i) && ["confirmed","indirect"].includes(r)) return 1;  // AIGPI confirmed it, and it has been amended since
+  if (!isIndirect(i)) return lostConsult(i) ? 1 : 2;
+  // Indirect: several signals (an implication plus a place, a program, or another area) before a single one.
+  const others = (i.signals||[]).filter(x => x.type !== "Tribal implications").length
+               + (i.signals||[]).filter(x => x.type === "Tribal implications").reduce((n, x) => n + (x.detail||[]).length, 0);
+  return others >= 2 ? 3 : 4;
+}
+const TIERS = {
+  t1: ["1. Read first", "Direct implications with no consultation provision (or notice only, or consultation removed by amendment), and bills AIGPI confirmed that have been amended since."],
+  t2: ["2. Read next", "Other direct implications: the bill names Tribes, carries the Indians subject, or amends Tribal-related law."],
+  t3: ["3. Then", "Indirect implications with more than one signal, such as a Tribal implication plus a place, a state program, or a second implication area."],
+  t4: ["4. Read last", "Indirect implications with a single signal: one Tribal implication area and nothing else."]};
+const SOON_DAYS = 14;
+const daysUntil = d => Math.round((new Date(d + "T12:00:00") - new Date(localDay() + "T12:00:00")) / 86400000);
 const byRecent = (a, b) => String(b.updated||"").localeCompare(String(a.updated||"")) || byNumber(a, b);
 
 /* MAIC members come from the list admins keep on the People page (not from the code).
@@ -600,13 +633,28 @@ function reviewArea(i){
   if (state.advocate) return maic + reviewReadOnly(i);
   return maic;
 }
+const QUOTE_WHERE = {title:"In the title", subject:"Official subject", text:"In the text"};
+function markTerm(text, term){
+  // Escape first, then highlight the term wherever it appears (case-insensitive).
+  const safe = esc(text), t = esc(term||"");
+  if (!t) return safe;
+  const rx = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return safe.replace(rx, m => `<mark>${m}</mark>`);
+}
+function quotesHTML(s){
+  const q = s.quotes || [];
+  return q.length ? `<ul class="quotes">${q.map(x=>`<li><span class="k">${QUOTE_WHERE[x.where]||"In the text"}</span>${markTerm(x.text, x.term)}</li>`).join("")}</ul>` : "";
+}
 function nextLine(i){
   if (isDropped(i)) return `<p class="next gone">No longer moving: ${esc(cleanStatus(i.status))}${i.status_date?` (${esc(dayLabel(i.status_date))})`:""}</p>`;
   const n = nextUp(i);
-  return n ? `<p class="next">Next: ${esc(dayLabel(n.date))}${n.time?` ${esc(n.time)}`:""}, ${esc(n.what)}</p>` : "";
+  if (!n) return "";
+  const days = daysUntil(n.date), soon = days <= SOON_DAYS;
+  const inDays = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+  return `<p class="next${soon ? " soon" : ""}">Next: ${esc(dayLabel(n.date))}${n.time?` ${esc(n.time)}`:""}, ${esc(n.what)}${soon ? ` <span class="soon-tag">${inDays}</span>` : ""}</p>`;
 }
 function itemHTML(i){
-  const [lvl] = LEVEL[i.tribal] || LEVEL.none;
+  const lvl = levelLabel(i);
   const [ctext, ccls] = CONSULT[i.consultation] || CONSULT.unknown;
   const r = reviewOf(i);
   const isNew = lastVisit && i.updated > lastVisit;
@@ -622,7 +670,9 @@ function itemHTML(i){
         ${i.sponsor?`<dt>Sponsor</dt><dd>${esc(i.sponsor)}</dd>`:""}
         <dt>Status</dt><dd>${esc(i.status||"—")} ${i.status_date?`(${esc(i.status_date)})`:""}</dd>
         ${(i.tags||[]).length?`<dt>Pathways</dt><dd>${esc(i.tags.join(", "))}</dd>`:""}
-        <dt>Tribal screening</dt><dd>No Tribal signal found (${esc(i.basis||"title only")}).</dd></dl>
+        <dt>Tribal screening</dt><dd>${(i.basis||"title only")==="title only"
+          ? "Screened on the title only, with no Tribal signal. The text isn't published yet; Bill Watch screens it as soon as it is."
+          : "Full text screened. No Tribal signal found."}</dd></dl>
       <div class="links"><a href="${esc(textTabUrl(i.link))}" target="_blank" rel="noopener">Read the ${i.bill?"bill":"draft"} text of ${esc(short)} on legmt.gov</a>
         <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">${esc(short)} summary and status</a>
         <a href="participate.html?bill=${encodeURIComponent(short)}&title=${encodeURIComponent(i.title||"")}&link=${encodeURIComponent(textTabUrl(i.link||""))}">Watch or testify on ${esc(short)}</a>
@@ -639,7 +689,8 @@ function itemHTML(i){
       </dl>
       ${r.public_note?`<h3>AIGPI note</h3><blockquote>${esc(r.public_note)}</blockquote>`:""}
       <h3>Why it was flagged</h3>
-      <ul>${(i.signals||[]).map(s=>`<li><strong>${esc(s.type)}:</strong> ${esc(s.detail.join(", "))}</li>`).join("")}</ul>
+      <p class="hist">Where each term was found. A mention isn't the same as an effect: read each passage.</p>
+      <ul>${(i.signals||[]).map(s=>`<li><strong>${esc(s.type)}:</strong> ${esc(s.detail.join(", "))}${quotesHTML(s)}</li>`).join("")}</ul>
       <h3>Consultation</h3>
       <p class="flag ${ccls}">${esc(ctext)}${removed?" (consultation language was removed by amendment)":""}</p>
       ${(i.evidence||[]).map(e=>`<blockquote><span class="k">${e.kind==="notice"?"Notice language":"Consultation language"}</span>${esc(e.text)}</blockquote>`).join("")}
@@ -709,8 +760,9 @@ function filtered(){
   // Bills that died or were withdrawn go last. In the review-focused tabs, direct bills come before indirect.
   // Within each group: the sort the person picked (soonest hearing or reading, bill number, or recently changed).
   const within = state.sort === "number" ? byNumber : state.sort === "recent" ? byRecent : byNext;
-  const pri = PRIORITY_VIEWS.has(view.id);
-  out.sort((a, b) => isDropped(a) - isDropped(b) || (pri ? isIndirect(a) - isIndirect(b) : 0) || within(a, b));
+  const pri = PRIORITY_VIEWS.has(view.id), tiered = view.id === "queue";
+  out.sort((a, b) => isDropped(a) - isDropped(b)
+    || (tiered ? readTier(a) - readTier(b) : pri ? isIndirect(a) - isIndirect(b) : 0) || within(a, b));
   return out;
 }
 function renderViews(){
@@ -764,9 +816,10 @@ function render(){
   const pri = PRIORITY_VIEWS.has(state.view);
   const live = items.filter(i=>!isDropped(i));
   const splitDI = pri && live.some(isIndirect) && live.some(i=>!isIndirect(i));
-  const groupOf = i => isDropped(i) ? "gone" : splitDI ? (isIndirect(i) ? "indirect" : "direct") : "";
-  const showGone = items.length > 0 && live.length < items.length && (live.length > 0 || splitDI);
-  const GROUPS = {
+  const tiered = state.view === "queue";
+  const groupOf = i => isDropped(i) ? "gone" : tiered ? "t" + readTier(i) : splitDI ? (isIndirect(i) ? "indirect" : "direct") : "";
+  const showGone = items.length > 0 && live.length < items.length && (live.length > 0 || splitDI || tiered);
+  const GROUPS = {...TIERS,
     direct: ["Direct implications", "Bills that name Tribes, carry the Indians subject, or amend Tribal-related law, or that AIGPI marked direct."],
     indirect: ["Indirect implications", "Bills that could affect Tribes without naming them. Review after the direct bills."],
     gone: ["No longer moving", "Bills and drafts that died, were withdrawn or canceled, or were tabled. Hide them under Filters."]};
@@ -781,7 +834,12 @@ function render(){
   document.getElementById("more").hidden = items.length <= state.shown;
   const nNew = lastVisit ? f.items.filter(i=>i.updated && i.updated>lastVisit).length : 0;
   document.getElementById("status").textContent =
-    `${items.length} ${items.length===1?"bill":"bills"} · ${f.label} session · updated ${when(f.generated)}` + (nNew?` · ${nNew} changed since your last visit`:"");
+    `${items.length} ${items.length===1?"bill":"bills"} · ${f.label} session` + (nNew?` · ${nNew} changed since your last visit`:"");
+  const fresh = document.getElementById("fresh"), age = (Date.now() - new Date(f.generated)) / 3600000;
+  const old = isFinite(age) && age > CHECK_HOURS * 3;
+  fresh.hidden = !f.generated;
+  fresh.className = "fresh" + (old ? " old" : "");
+  fresh.textContent = `Updated ${when(f.generated)} · checks Bill Explorer ${CHECK_EVERY}` + (old ? ". This is older than usual; reload, or tell AIGPI." : "");
   const hear = f.items.filter(i => i.tribal!=="none" && nextUp(i)).map(i => ({n: nextUp(i), i}))
     .sort((a,b) => (a.n.date + a.n.time).localeCompare(b.n.date + b.n.time) || byNumber(a.i, b.i));
   document.getElementById("hearings").hidden = !hear.length;
@@ -1155,7 +1213,7 @@ async function exportRows(){
       "Sponsor": i.sponsor || "", "Requested by": i.requester || "", "By request of": i.by_request_of || "",
       "Status": [i.status, i.status_date && `(${i.status_date})`].filter(Boolean).join(" "),
       "Next date": (n => n ? `${n.date}${n.time?" "+n.time:""}: ${n.what}` : (isDropped(i) ? "No longer moving" : ""))(nextUp(i)),
-      "Tribal interests": (LEVEL[i.tribal]||LEVEL.none)[0],
+      "Tribal interests": levelLabel(i),
       "Direct or indirect": i.tribal==="none" && !["confirmed","indirect"].includes(r.tribal_interest) ? "" : (isIndirect(i) ? "Indirect" : "Direct"),
       "Consultation": i.tribal==="none" ? "" : (CONSULT[i.consultation]||CONSULT.unknown)[0],
       "AIGPI review": stale(i) ? "Amended since AIGPI review" : (REVIEW_LABEL[r.tribal_interest] || (i.tribal==="none" ? "" : "Not yet reviewed")),
